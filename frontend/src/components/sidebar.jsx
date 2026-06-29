@@ -8,11 +8,14 @@ const Sidebar = () => {
   const location  = useLocation();
   const role      = localStorage.getItem("userRole");
   const username  = localStorage.getItem("username") || "User";
-  const isOwner   = role === "owner";
+  const isOwner   = role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = () => {
+    // Rely on clearSession inside App.jsx via pos-session-cleared event, or just clear right here.
     sessionStorage.removeItem("pos-session");
+    localStorage.removeItem("pos-remembered-session");
+    localStorage.removeItem("pos-session");
     localStorage.removeItem("isLoggedIn");
     localStorage.removeItem("userRole");
     localStorage.removeItem("username");
@@ -71,8 +74,8 @@ const Sidebar = () => {
           <span>IMAGE OFFICE</span>
         </div>
 
-        <div className={`sb-role-badge ${isOwner ? "owner" : "staff"}`}>
-          {isOwner ? "👑 Owner" : "👤 Staff"} — {username}
+        <div className={`sb-role-badge ${isOwner ? "admin" : "staff"}`}>
+          {isOwner ? "👑 Admin" : "👤 Staff"} — {username}
         </div>
 
         <nav className="sb-nav">

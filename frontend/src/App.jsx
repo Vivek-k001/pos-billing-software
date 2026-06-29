@@ -28,7 +28,7 @@ const Unauthorized = () => (
       <button
         onClick={() => {
           const role = localStorage.getItem("userRole");
-          window.location.href = role === "owner" ? "/dashboard" : "/invoice";
+          window.location.href = role === "admin" ? "/dashboard" : "/invoice";
         }}
       >
         Go Back
@@ -85,7 +85,7 @@ function App() {
 
   const handleLogin = async (form) => {
     const sessionData = await login(form);
-    saveSession(sessionData);
+    saveSession(sessionData, form.rememberMe);
     setSession(sessionData);
   };
 
@@ -104,7 +104,7 @@ function App() {
         <Route
           path="/"
           element={session?.token ? (
-            <Navigate to={session.user?.role === "owner" ? "/dashboard" : "/invoice"} replace />
+            <Navigate to={session.user?.role === "admin" ? "/dashboard" : "/invoice"} replace />
           ) : (
             <Login onLogin={handleLogin} />
           )}
@@ -113,15 +113,15 @@ function App() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute session={session} allowedRoles={["owner"]}>
-              <Dashboard products={products} invoices={invoices} />
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
+              <Dashboard products={products} invoices={invoices} api={api} />
             </ProtectedRoute>
           }
         />
         <Route
           path="/products"
           element={
-            <ProtectedRoute session={session} allowedRoles={["owner"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
               <ProductManagement />
             </ProtectedRoute>
           }
@@ -129,7 +129,7 @@ function App() {
         <Route
           path="/daily-report"
           element={
-            <ProtectedRoute session={session} allowedRoles={["owner", "staff"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
               <DailyReport invoices={invoices} />
             </ProtectedRoute>
           }
@@ -137,7 +137,7 @@ function App() {
         <Route
           path="/monthly-report"
           element={
-            <ProtectedRoute session={session} allowedRoles={["owner"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
               <MonthlyReport invoices={invoices} />
             </ProtectedRoute>
           }
@@ -146,14 +146,14 @@ function App() {
           path="/invoice"
           element={
             <ProtectedRoute session={session} allowedRoles={["staff"]}>
-              <StaffDashboard productsCatalog={products} onCreateInvoice={createInvoice} onRefresh={loadData} invoices={invoices} />
+              <StaffDashboard productsCatalog={products} onCreateInvoice={createInvoice} onRefresh={loadData} invoices={invoices} api={api} />
             </ProtectedRoute>
           }
         />
         <Route
           path="/invoices"
           element={
-            <ProtectedRoute session={session} allowedRoles={["owner", "staff"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
               <InvoicesHistory invoices={invoices} onRefresh={loadData} api={api} />
             </ProtectedRoute>
           }

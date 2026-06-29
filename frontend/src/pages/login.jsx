@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import "./login.css";
 
 const Login = ({ onLogin }) => {
-  const [userRole, setUserRole]            = useState("owner");
+  const [userRole, setUserRole]           = useState("admin");
   const [username, setUsername]           = useState("");
   const [password, setPassword]           = useState("");
+  const [rememberMe, setRememberMe]       = useState(false);
   const [showPassword, setShowPassword]   = useState(false);
   const [isLoading, setIsLoading]         = useState(false);
   const [errorMsg, setErrorMsg]           = useState("");
@@ -14,14 +15,14 @@ const Login = ({ onLogin }) => {
     setIsLoading(true);
     setErrorMsg("");
     
-    // Map simple username 'owner'/'staff' to the expected emails, or just use as email
+    // Map simple username 'admin'/'staff' to the expected emails, or just use as email
     let email = username.trim().toLowerCase();
-    if (userRole === "owner" && email === "owner") email = "owner@pos.com";
+    if (userRole === "admin" && email === "admin") email = "admin@pos.com";
     if (userRole === "staff" && email === "staff") email = "staff@pos.com";
 
     try {
       if (onLogin) {
-        await onLogin({ email, password });
+        await onLogin({ email, password, rememberMe });
       }
     } catch (err) {
       setErrorMsg(err.message || "Invalid username or password");
@@ -77,16 +78,16 @@ const Login = ({ onLogin }) => {
           <div className="role-tabs">
             <button
               type="button"
-              className={`role-tab ${userRole === "owner" ? "active" : ""}`}
+              className={`role-tab ${userRole === "admin" ? "active" : ""}`}
               onClick={() => {
-                setUserRole("owner");
+                setUserRole("admin");
                 setUsername("");
                 setPassword("");
                 setErrorMsg("");
               }}
             >
               <span className="role-icon">👑</span>
-              Owner
+              Admin
             </button>
             <button
               type="button"
@@ -119,7 +120,7 @@ const Login = ({ onLogin }) => {
               <label htmlFor="username">Username or Email</label>
               <div className="input-wrapper">
                 <input id="username" type="text" 
-                  placeholder={userRole === "owner" ? "Enter 'owner'" : "Enter 'staff'"}
+                  placeholder={userRole === "admin" ? "Enter 'admin'" : "Enter 'staff'"}
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username" required />
               </div>
@@ -154,10 +155,9 @@ const Login = ({ onLogin }) => {
 
             <div className="form-options">
               <label className="remember-me">
-                <input type="checkbox" />
+                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
                 <span>Remember me</span>
               </label>
-              <a href="#" className="forgot-link">Forgot password?</a>
             </div>
 
             <button type="submit"

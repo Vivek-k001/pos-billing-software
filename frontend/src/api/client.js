@@ -3,14 +3,18 @@ const SESSION_KEY = "pos-session";
 
 export const readSession = () => {
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY)) || null;
+    const session = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem("pos-remembered-session");
+    return session ? JSON.parse(session) : null;
   } catch {
     return null;
   }
 };
 
-export const saveSession = (session) => {
+export const saveSession = (session, rememberMe = false) => {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  if (rememberMe) {
+    localStorage.setItem("pos-remembered-session", JSON.stringify(session));
+  }
 
   // The existing sidebar reads these localStorage values for role-based menu items.
   localStorage.setItem("isLoggedIn", "true");
@@ -20,6 +24,7 @@ export const saveSession = (session) => {
 
 export const clearSession = () => {
   sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem("pos-remembered-session");
   localStorage.removeItem("pos-session");
   localStorage.removeItem("isLoggedIn");
   localStorage.removeItem("userRole");
@@ -69,6 +74,9 @@ export const createApi = (session) => {
     getInvoices: () => request("/invoices"),
     createInvoice: (payload) => request("/invoices", { method: "POST", body: JSON.stringify(payload) }),
     voidInvoice: (id) => request(`/invoices/${id}/void`, { method: "PUT" }),
-    getPdfHistory: () => request("/invoices/pdfs")
+    getPdfHistory: () => request("/invoices/pdfs"),
+    getPdfPath: (invoiceNumber) => request(`/invoices/pdf-path/${encodeURIComponent(invoiceNumber)}`),
+    getExcelBackupStatus: () => request("/backup/excel-status"),
+    updateSettings: (payload) => request("/backup/settings", { method: "PUT", body: JSON.stringify(payload) })
   };
 };

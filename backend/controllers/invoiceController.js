@@ -2,6 +2,7 @@ const { db } = require("../config/db");
 const { calculateInvoice } = require("../utils/calc");
 const fs = require("fs");
 const path = require("path");
+const { backupInvoiceToExcel } = require("../services/excelBackup");
 
 const addMonths = (date, months) => {
   const warrantyUntil = new Date(date);
@@ -180,6 +181,21 @@ exports.createInvoice = async (req, res) => {
   try {
     const invoice = transaction();
 
+    // ── Excel backup (fire-and-forget) ──────────────────────────────────────
+    // Runs AFTER the SQLite transaction succeeds. Never blocks the response.
+    // If this fails, the error is caught inside backupInvoiceToExcel() and
+    // only logged — the invoice is already safely saved in SQLite.
+    const totalQty = (invoice.items || []).reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    backupInvoiceToExcel({
+      date:          invoice.date,
+      invoiceNumber: invoice.invoiceNumber,
+      customerName:  invoice.customer?.name    || "",
+      phoneNumber:   invoice.customer?.contact || "",
+      qty:           totalQty,
+      grandTotal:    invoice.grandTotal,
+    });
+    // ────────────────────────────────────────────────────────────────────────
+
     // In parallel, seed the helper customer directory if it doesn't already contain this customer name
     try {
       const custName = req.body.customer?.name;
@@ -285,6 +301,7 @@ exports.getPdfHistory = async (req, res) => {
       history.push({
         id: file, // Use filename as unique id
         fileName: file,
+        filePath: filePath,
         invoiceNumber: invoiceNumber || "N/A",
         customerName: customerName,
         createdAt: stat.mtime
@@ -294,6 +311,38 @@ exports.getPdfHistory = async (req, res) => {
     history.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     res.json(history);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+/**
+ * GET /api/invoices/pdf-path/:invoiceNumber
+ * Returns the absolute filesystem path for the PDF of a given invoice number.
+ * Returns 404 with { exists: false } if the file is not found.
+ */
+exports.getPdfPath = (req, res) => {
+  try {
+    const { invoiceNumber } = req.params;
+    const historyPath = path.join(__dirname, "..", "..", "Invoice History");
+    const filePath = path.join(historyPath, `${invoiceNumber}.pdf`);
+
+    if (fs.existsSync(filePath)) {
+      return res.json({ exists: true, filePath });
+    }
+
+    // Also try case-insensitive search for safety
+    if (fs.existsSync(historyPath)) {
+      const files = fs.readdirSync(historyPath);
+      const match = files.find(
+        (f) => f.toLowerCase() === `${invoiceNumber.toLowerCase()}.pdf`
+      );
+      if (match) {
+        return res.json({ exists: true, filePath: path.join(historyPath, match) });
+      }
+    }
+
+    return res.json({ exists: false, filePath: null });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

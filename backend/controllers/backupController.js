@@ -62,13 +62,15 @@ exports.updateSettings = async (req, res) => {
       autoBackupEnabled,
       autoBackupFrequency,
       googleClientId,
-      googleClientSecret
+      googleClientSecret,
+      onedrivePath
     } = req.body;
 
     db.prepare(`
       UPDATE settings
       SET companyName = ?, address = ?, phone = ?, trn = ?, vatRate = ?,
           autoBackupEnabled = ?, autoBackupFrequency = ?, googleClientId = ?, googleClientSecret = ?,
+          onedrivePath = ?,
           updatedAt = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
@@ -81,6 +83,7 @@ exports.updateSettings = async (req, res) => {
       autoBackupFrequency !== undefined ? autoBackupFrequency : existing.autoBackupFrequency,
       googleClientId !== undefined ? googleClientId : existing.googleClientId,
       googleClientSecret !== undefined ? googleClientSecret : existing.googleClientSecret,
+      onedrivePath !== undefined ? onedrivePath : (existing.onedrivePath || ""),
       existing.id
     );
 
@@ -340,6 +343,34 @@ exports.restoreGoogleBackup = async (req, res) => {
     }
 
     res.json({ message: "Database successfully restored from Google Drive!" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ── OneDrive / Excel Backup Status ──
+
+exports.getExcelBackupStatus = async (req, res) => {
+  try {
+    const settings = db.prepare("SELECT onedrivePath FROM settings ORDER BY id ASC LIMIT 1").get();
+    const onedrivePath = settings && settings.onedrivePath ? settings.onedrivePath.trim() : "";
+
+    if (!onedrivePath) {
+      return res.json({ configured: false, lastBackup: null });
+    }
+
+    const backupTxtPath = require("path").join(onedrivePath, "last_backup.txt");
+    if (!require("fs").existsSync(backupTxtPath)) {
+      return res.json({ configured: true, lastBackup: null });
+    }
+
+    const raw = require("fs").readFileSync(backupTxtPath, "utf8").trim();
+    const ts = new Date(raw);
+    if (isNaN(ts.getTime())) {
+      return res.json({ configured: true, lastBackup: null });
+    }
+
+    res.json({ configured: true, lastBackup: ts.toISOString() });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

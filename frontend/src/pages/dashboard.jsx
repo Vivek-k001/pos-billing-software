@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Sidebar from "../components/sidebar";
 import { groupInvoicesByWeek, getTodayKey, normalizeInvoice, summarizeInvoices, toDateKey, toMonthKey } from "../utils/reports";
 import "./dashboard.css";
@@ -78,7 +78,126 @@ const BarChart = ({ data, color = "#c00026" }) => {
   );
 };
 
-const Dashboard = ({ products = [], invoices = [] }) => {
+const BackupStatusWidget = ({ api }) => {
+  const [status, setStatus] = useState({ configured: false, lastBackup: null });
+  const [loading, setLoading] = useState(true);
+  const [showConfig, setShowConfig] = useState(false);
+  const [onedrivePath, setOnedrivePath] = useState("");
+
+  const loadStatus = async () => {
+    if (!api) return;
+    try {
+      const res = await api.getExcelBackupStatus();
+      setStatus(res);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStatus();
+  }, [api]);
+
+  const handleSaveConfig = async () => {
+    if (!api) return;
+    try {
+      await api.updateSettings({ onedrivePath });
+      setShowConfig(false);
+      loadStatus();
+    } catch (e) {
+      alert("Failed to save settings: " + e.message);
+    }
+  };
+
+  if (loading) return <div className="backup-widget loading">Checking backup...</div>;
+
+  let stateColor = "white"; // "OneDrive Not Configured"
+  let stateText = "OneDrive Not Configured";
+  let icon = "⚪";
+
+  if (status.configured) {
+    if (!status.lastBackup) {
+      stateColor = "red";
+      stateText = "Never Backed Up";
+      icon = "🔴";
+    } else {
+      const lastBackupDate = new Date(status.lastBackup);
+      const isStale = (new Date() - lastBackupDate) > 2 * 24 * 60 * 60 * 1000;
+      if (isStale) {
+        stateColor = "yellow";
+        const days = Math.floor((new Date() - lastBackupDate) / (1000 * 60 * 60 * 24));
+        stateText = `Last Backup: ${days} days ago`;
+        icon = "🟡";
+      } else {
+        stateColor = "green";
+        const formattedDate = lastBackupDate.toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        stateText = `Last Backup: ${formattedDate}`;
+        icon = "🟢";
+      }
+    }
+  }
+
+  return (
+    <div className="backup-widget-container" style={{ position: "relative" }}>
+      <div 
+        className={`backup-widget glass ${stateColor}`} 
+        style={{
+          display: "flex", alignItems: "center", gap: "8px", 
+          padding: "8px 16px", borderRadius: "50px", 
+          background: "rgba(255, 255, 255, 0.4)",
+          backdropFilter: "blur(10px)",
+          border: "1px solid rgba(255, 255, 255, 0.5)",
+          boxShadow: "0 4px 6px rgba(0,0,0,0.05)",
+          color: "#333", fontWeight: "600", fontSize: "14px"
+        }}
+      >
+        <span>{icon}</span>
+        <span>{stateText}</span>
+        {!status.configured && (
+          <button 
+            onClick={() => setShowConfig(!showConfig)}
+            style={{
+              background: "none", border: "none", cursor: "pointer", 
+              fontSize: "16px", padding: 0, marginLeft: "4px"
+            }}
+            title="Configure OneDrive Backup"
+          >
+            ⚙️
+          </button>
+        )}
+      </div>
+
+      {showConfig && (
+        <div style={{
+          position: "absolute", top: "100%", right: 0, marginTop: "8px",
+          background: "white", padding: "12px", borderRadius: "8px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.15)", zIndex: 10,
+          width: "300px", display: "flex", flexDirection: "column", gap: "8px"
+        }}>
+          <div style={{ fontSize: "13px", fontWeight: "600", color: "#333" }}>Configure OneDrive Path</div>
+          <p style={{ fontSize: "11px", color: "#666", margin: 0 }}>
+            Enter the local path to your OneDrive folder (e.g., C:\Users\User\OneDrive\POS Backups)
+          </p>
+          <input 
+            type="text" 
+            value={onedrivePath} 
+            onChange={(e) => setOnedrivePath(e.target.value)}
+            style={{ padding: "6px", fontSize: "12px", borderRadius: "4px", border: "1px solid #ccc" }}
+            placeholder="C:\..."
+          />
+          <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+            <button onClick={() => setShowConfig(false)} style={{ padding: "4px 8px", fontSize: "12px", background: "#f0f0f0", border: "none", borderRadius: "4px", cursor: "pointer" }}>Cancel</button>
+            <button onClick={handleSaveConfig} style={{ padding: "4px 8px", fontSize: "12px", background: "#c00026", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>Save</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Dashboard = ({ products = [], invoices = [], api }) => {
   const todayLabel = new Date().toLocaleDateString("en-AE", {
     weekday: "long",
     year: "numeric",
@@ -118,12 +237,15 @@ const Dashboard = ({ products = [], invoices = [] }) => {
       <Sidebar />
 
       <div className="page-main">
-        <div className="page-header">
-          <div>
-            <h2 className="page-title">Analytics Dashboard</h2>
-            <p className="page-subtitle">{todayLabel}</p>
+        <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+            <div>
+              <h2 className="page-title">Analytics Dashboard</h2>
+              <p className="page-subtitle">{todayLabel}</p>
+            </div>
+            <div className="da-badge">Admin View</div>
           </div>
-          <div className="da-badge">Owner View</div>
+          <BackupStatusWidget api={api} />
         </div>
 
         <div className="da-stats-row">

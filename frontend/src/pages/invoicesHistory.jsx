@@ -41,6 +41,25 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
     }
   };
 
+  // Open a PDF using Electron's shell.openPath (native OS PDF viewer).
+  // Falls back to a friendly message if the file is missing or the API is unavailable.
+  const openPdfFile = async (filePath) => {
+    if (!filePath) {
+      setMessage("PDF file not found.");
+      return;
+    }
+    if (!window.electronAPI?.openPdf) {
+      // Fallback for browser / non-Electron environments
+      setMessage("PDF viewer is only available inside the desktop app.");
+      return;
+    }
+    const err = await window.electronAPI.openPdf(filePath);
+    if (err) {
+      // shell.openPath returns an error string when it fails
+      setMessage("PDF file not found.");
+    }
+  };
+
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
@@ -322,10 +341,10 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                       <td>
                         <button
                           className="btn-action-view"
-                          onClick={() => window.open(`${import.meta.env.VITE_API_URL || "/api"}`.replace("/api", "") + "/pdfs/" + pdf.fileName)}
+                          onClick={() => openPdfFile(pdf.filePath)}
                           title="Open PDF"
                         >
-                          <Eye size={13} /> Open PDF
+                          <Eye size={13} /> View / Print
                         </button>
                       </td>
                     </tr>
@@ -365,7 +384,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
               )}
 
               {/* ── PRINTABLE A4 (Rendered inside the modal) ── */}
-              <div className="printable-invoice" style={{ display: "flex", flexDirection: "row", position: "relative", border: "1px solid #ddd", margin: "0 auto", boxShadow: "none", background: "#fff" }}>
+              <div className="printable-invoice" style={{ display: "block", position: "relative", border: "1px solid #ddd", margin: "0 auto", boxShadow: "none", background: "#fff", width: "210mm", minHeight: "297mm" }}>
                 
                 {/* Visual watermark for voided invoice */}
                 {selectedInvoice.status === "Voided" && (
@@ -389,15 +408,13 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                 )}
 
                 <div className="brand-strip">
-                  {["Canon","RICOH","KYOCERa","Panasonic","SHARP","KONICA MINOLTA","TOSHIBA","HP","DEVELOP","brother"].map((b,i)=>(
-                    <span key={i}>{b}</span>
-                  ))}
+                  <img src="/brand.jpg" alt="brand list" className="brand-strip-img"/>
                 </div>
                 <div className="inv-body">
                   <div className="inv-header">
                     <div className="inv-logo-block">
                       <img src="/logo.png" alt="logo" className="inv-logo"/>
-                      <div className="logo-sub"><div>PHOTOCOPIER MAINT</div><div>&amp; STATIONERY EST.</div></div>
+                      <div className="logo-sub"></div>
                     </div>
                     <div className="inv-company-info">
                       <div className="company-arabic-name">إيـمـاج اوفـيـس سـيـلـوشـن لاصلاح الالات ومعدات النسخ والقرطاسية</div>
@@ -424,12 +441,12 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                   <table className="info-table">
                     <tbody>
                       <tr>
-                        <td className="info-cell" style={{width:"50%"}}>Inv. No. : <strong>{selectedInvoice.invoiceNumber}</strong></td>
+                        <td className="info-cell" colSpan={2}>Inv. No. : <strong>{selectedInvoice.invoiceNumber}</strong></td>
                         <td className="info-cell">Date: <strong>{selectedInvoice.date ? new Date(selectedInvoice.date).toISOString().split("T")[0] : ""}</strong></td>
                       </tr>
-                      <tr><td className="info-cell" colSpan={2}>Customer Name: <strong>{selectedInvoice.customer?.name}</strong></td></tr>
+                      <tr><td className="info-cell customer-name-cell" colSpan={3}>Customer Name: <strong>{selectedInvoice.customer?.name}</strong></td></tr>
                       <tr>
-                        <td className="info-cell">Area/Location: <strong>{selectedInvoice.customer?.location}</strong></td>
+                        <td className="info-cell" colSpan={2}>Area/Location: <strong>{selectedInvoice.customer?.location}</strong></td>
                         <td className="info-cell">Contact No: <strong>{selectedInvoice.customer?.contact}</strong></td>
                       </tr>
                       <tr>
@@ -437,7 +454,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         <td className="info-cell">Model: <strong>{selectedInvoice.details?.model || "—"}</strong></td>
                         <td className="info-cell">Total Cntr: <strong>{selectedInvoice.details?.totalCntr || "—"}</strong></td>
                       </tr>
-                      <tr><td className="info-cell" colSpan={2}>Contract: <strong>{selectedInvoice.details?.contract || "—"}</strong></td></tr>
+                      <tr><td className="info-cell" colSpan={3}>Contract: <strong>{selectedInvoice.details?.contract || "—"}</strong></td></tr>
                     </tbody>
                   </table>
                   <table className="ref-table">
@@ -490,20 +507,21 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                   <table className="footer-table">
                     <tbody>
                       <tr>
-                        <td className="footer-left" rowSpan={4}><div className="note-line">Note: {selectedInvoice.details?.note || "N/A"}</div></td>
-                        <td className="footer-label">Without VAT</td>
-                        <td className="footer-value">{(selectedInvoice.subtotal || 0).toFixed(2)}</td>
+                        <td className="footer-left" rowSpan={2}><div className="note-line">Note: {selectedInvoice.details?.note || "N/A"}</div></td>
+                        <td className="footer-label footer-pink">Without VAT</td>
+                        <td className="footer-value footer-pink">{(selectedInvoice.subtotal || 0).toFixed(2)}</td>
                       </tr>
                       <tr>
-                        <td className="footer-label footer-pink">VAT</td>
+                        <td className="footer-label footer-pink">VAT @5%</td>
                         <td className="footer-value footer-pink">{(selectedInvoice.vatTotal || 0).toFixed(2)}</td>
                       </tr>
                       <tr>
-                        <td className="footer-label">Discount</td>
-                        <td className="footer-value">
-                          {selectedInvoice.discountType === "percentage" 
-                            ? `${selectedInvoice.discount}% (AED ${((selectedInvoice.subtotal || 0) * (selectedInvoice.discount / 100)).toFixed(2)})`
-                            : `AED ${(selectedInvoice.discount || 0).toFixed(2)}`
+                        <td className="footer-total-dhs" rowSpan={2}>Total Dhs. <strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
+                        <td className="footer-label footer-pink">Discount</td>
+                        <td className="footer-value footer-pink">
+                          {selectedInvoice.discountType === "percentage"
+                            ? `${selectedInvoice.discount ? Number(selectedInvoice.discount).toFixed(2) : ""}`
+                            : `${(selectedInvoice.discount || 0) > 0 ? Number(selectedInvoice.discount).toFixed(2) : ""}`
                           }
                         </td>
                       </tr>

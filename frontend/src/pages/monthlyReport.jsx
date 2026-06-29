@@ -40,7 +40,7 @@ const MonthlyReport = ({ invoices = [] }) => {
                 marginLeft: 10, fontSize: 11, background: "#fff0f2",
                 color: "#c00026", padding: "3px 9px", borderRadius: 20,
                 fontWeight: 600, verticalAlign: "middle"
-              }}>Owner Only</span>
+              }}>Admin Only</span>
             </h2>
             <p className="page-subtitle">Full monthly analytics and breakdown</p>
           </div>

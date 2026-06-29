@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("path");
 const http = require("http");
 
@@ -16,7 +16,10 @@ const sqliteDbDir = path.join(userDataPath, "database");
 if (!require("fs").existsSync(sqliteDbDir)) {
   require("fs").mkdirSync(sqliteDbDir, { recursive: true });
 }
-process.env.SQLITE_DB_PATH = path.join(sqliteDbDir, "pos.db");
+process.env.SQLITE_DB_PATH   = path.join(sqliteDbDir, "pos.db");
+// Forward userData path so backend services (e.g. Excel backup) can write
+// to a safe, writable location in both dev and packaged Electron builds.
+process.env.ELECTRON_USER_DATA = userDataPath;
 
 let mainWindow;
 
@@ -61,7 +64,8 @@ function createWindow() {
     title: "Image Office POS",
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      preload: path.join(__dirname, "preload.js")
     }
   });
 
@@ -85,6 +89,13 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+// ── IPC: open a local PDF (or any file) with the OS default application ──
+// shell.openPath returns an empty string on success, an error message on failure.
+ipcMain.handle("shell:openPath", async (_event, filePath) => {
+  const error = await shell.openPath(filePath);
+  return error; // empty string = success
+});
 
 app.on("ready", createWindow);
 

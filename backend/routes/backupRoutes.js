@@ -12,7 +12,8 @@ const {
   googleCallback,
   exportGoogleBackup,
   getGoogleBackupFiles,
-  restoreGoogleBackup
+  restoreGoogleBackup,
+  getExcelBackupStatus
 } = require("../controllers/backupController");
 
 const { auth, requireRole } = require("../middleware/authMiddleware");
@@ -29,18 +30,21 @@ if (!fs.existsSync(uploadDir)) {
 const upload = multer({ dest: uploadDir });
 
 // ── Settings Routes ──
-router.get("/settings", auth, requireRole("owner"), getSettings);
-router.put("/settings", auth, requireRole("owner"), updateSettings);
+router.get("/settings", auth, requireRole("admin"), getSettings);
+router.put("/settings", auth, requireRole("admin"), updateSettings);
 
 // ── Local Backup Routes ──
-router.get("/local/export", auth, requireRole("owner"), exportLocalBackup);
-router.post("/local/restore", auth, requireRole("owner"), upload.single("file"), restoreLocalBackup);
+router.get("/local/export", auth, requireRole("admin"), exportLocalBackup);
+router.post("/local/restore", auth, requireRole("admin"), upload.single("file"), restoreLocalBackup);
 
 // ── Google Drive Cloud Backup Routes ──
-router.get("/gdrive/auth-url", auth, requireRole("owner"), getGoogleAuthUrl);
+router.get("/gdrive/auth-url", auth, requireRole("admin"), getGoogleAuthUrl);
 router.get("/gdrive/callback", googleCallback); // Exclude auth middleware for google callback redirect
-router.post("/gdrive/export", auth, requireRole("owner"), exportGoogleBackup);
-router.get("/gdrive/files", auth, requireRole("owner"), getGoogleBackupFiles);
-router.post("/gdrive/restore", auth, requireRole("owner"), restoreGoogleBackup);
+router.post("/gdrive/export", auth, requireRole("admin"), exportGoogleBackup);
+router.get("/gdrive/files", auth, requireRole("admin"), getGoogleBackupFiles);
+router.post("/gdrive/restore", auth, requireRole("admin"), restoreGoogleBackup);
+
+// ── OneDrive / Excel Backup Status ──
+router.get("/excel-status", auth, requireRole("admin"), getExcelBackupStatus);
 
 module.exports = router;

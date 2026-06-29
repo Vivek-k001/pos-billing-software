@@ -27,6 +27,47 @@ db.pragma("foreign_keys = ON");
 
 // Initialize Schema
 const initSchema = () => {
+  // Migration for changing check constraint from 'owner' to 'admin'
+  try {
+    const userTableDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
+    if (userTableDef && userTableDef.sql && userTableDef.sql.includes("'owner'")) {
+      console.log("[DB] Migrating table 'users' CHECK constraint from 'owner' to 'admin'...");
+      
+      const runMigration = db.transaction(() => {
+        db.prepare("ALTER TABLE users RENAME TO _users_old").run();
+        
+        db.prepare(`
+          CREATE TABLE users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL,
+            role TEXT CHECK(role IN ('admin', 'staff')) DEFAULT 'staff',
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        
+        db.prepare(`
+          INSERT INTO users (id, name, email, password, role, createdAt, updatedAt)
+          SELECT id, name,
+                 CASE WHEN email = 'owner@pos.com' THEN 'admin@pos.com' ELSE email END,
+                 password,
+                 CASE WHEN role = 'owner' THEN 'admin' ELSE role END,
+                 createdAt, updatedAt
+          FROM _users_old
+        `).run();
+        
+        db.prepare("DROP TABLE _users_old").run();
+      });
+      
+      runMigration();
+      console.log("[DB] Table 'users' CHECK constraint migration complete.");
+    }
+  } catch (err) {
+    console.error("[DB] Table 'users' CHECK constraint migration failed:", err.message);
+  }
+
   // 1. Users Table
   db.prepare(`
     CREATE TABLE IF NOT EXISTS users (
@@ -34,7 +75,7 @@ const initSchema = () => {
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password TEXT NOT NULL,
-      role TEXT CHECK(role IN ('owner', 'staff')) DEFAULT 'staff',
+      role TEXT CHECK(role IN ('admin', 'staff')) DEFAULT 'staff',
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
     )
@@ -135,10 +176,32 @@ const initSchema = () => {
       googleRefreshToken TEXT DEFAULT '',
       autoBackupEnabled INTEGER DEFAULT 0,
       autoBackupFrequency TEXT DEFAULT 'daily',
+      onedrivePath TEXT DEFAULT '',
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
+
+  // Add onedrivePath column if it doesn't exist yet (migration for existing DBs)
+  try {
+    db.prepare("ALTER TABLE settings ADD COLUMN onedrivePath TEXT DEFAULT ''").run();
+    console.log("[DB] Added onedrivePath column to settings");
+  } catch (_) {
+    // Column already exists — ignore
+  }
+
+  // ── Migrate existing 'owner' role rows → 'admin' (run before CHECK constraint applies) ──
+  // SQLite CHECK constraints are not enforced on existing data during ALTER TABLE,
+  // so we migrate the data values here at every startup (safe to run multiple times).
+  try {
+    const ownerCount = db.prepare("SELECT count(*) as count FROM users WHERE role = 'owner'").get();
+    if (ownerCount.count > 0) {
+      db.prepare("UPDATE users SET role = 'admin', email = CASE WHEN email = 'owner@pos.com' THEN 'admin@pos.com' ELSE email END WHERE role = 'owner'").run();
+      console.log(`[DB] Migrated ${ownerCount.count} user(s) from role 'owner' to 'admin'`);
+    }
+  } catch (migErr) {
+    console.error("[DB] Role migration warning:", migErr.message);
+  }
 
   // Seed default Users if none exist
   const userCount = db.prepare("SELECT count(*) as count FROM users").get();
@@ -147,9 +210,21 @@ const initSchema = () => {
     const insertUser = db.prepare(
       "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)"
     );
-    insertUser.run("Owner", "owner@pos.com", hashPassword("owner123"), "owner");
+    insertUser.run("Admin", "admin@pos.com", hashPassword("admin123"), "admin");
     insertUser.run("Billing Staff", "staff@pos.com", hashPassword("staff123"), "staff");
     console.log("Seeding complete.");
+  }
+
+  // Update password from 'owner123' to 'admin123' if it matches the legacy password
+  try {
+    const { verifyPassword } = require("../utils/auth");
+    const adminUser = db.prepare("SELECT * FROM users WHERE email = ?").get("admin@pos.com");
+    if (adminUser && verifyPassword("owner123", adminUser.password)) {
+      db.prepare("UPDATE users SET password = ? WHERE id = ?").run(hashPassword("admin123"), adminUser.id);
+      console.log("[DB] Migrated admin password to 'admin123'");
+    }
+  } catch (err) {
+    console.error("[DB] Legacy password migration failed:", err.message);
   }
 
   // Seed default Settings if none exist

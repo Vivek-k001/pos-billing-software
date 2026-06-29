@@ -11,7 +11,7 @@ const {
 const { auth, requireRole } = require("../middleware/authMiddleware");
 
 // CREATE PRODUCT
-router.post("/", auth, requireRole("owner"), createProduct);
+router.post("/", auth, requireRole("admin"), createProduct);
 
 // GET ALL PRODUCTS
 router.get("/", auth, getProducts);
@@ -20,9 +20,9 @@ router.get("/", auth, getProducts);
 router.get("/:id", auth, getSingleProduct);
 
 // UPDATE PRODUCT
-router.put("/:id", auth, requireRole("owner"), updateProduct);
+router.put("/:id", auth, requireRole("admin"), updateProduct);
 
 // DELETE PRODUCT
-router.delete("/:id", auth, requireRole("owner"), deleteProduct);
+router.delete("/:id", auth, requireRole("admin"), deleteProduct);
 
 module.exports = router;
