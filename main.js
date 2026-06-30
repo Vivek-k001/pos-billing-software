@@ -62,6 +62,7 @@ function createWindow() {
     width: 1280,
     height: 800,
     title: "Image Office POS",
+    icon: path.join(__dirname, "frontend", "public", "logo1.ico"),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
