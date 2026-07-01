@@ -3,18 +3,15 @@ const SESSION_KEY = "pos-session";
 
 export const readSession = () => {
   try {
-    const session = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem("pos-remembered-session");
+    const session = sessionStorage.getItem(SESSION_KEY);
     return session ? JSON.parse(session) : null;
   } catch {
     return null;
   }
 };
 
-export const saveSession = (session, rememberMe = false) => {
+export const saveSession = (session) => {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  if (rememberMe) {
-    localStorage.setItem("pos-remembered-session", JSON.stringify(session));
-  }
 
   // The existing sidebar reads these localStorage values for role-based menu items.
   localStorage.setItem("isLoggedIn", "true");

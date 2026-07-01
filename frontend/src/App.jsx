@@ -85,7 +85,7 @@ function App() {
 
   const handleLogin = async (form) => {
     const sessionData = await login(form);
-    saveSession(sessionData, form.rememberMe);
+    saveSession(sessionData);
     setSession(sessionData);
   };
 

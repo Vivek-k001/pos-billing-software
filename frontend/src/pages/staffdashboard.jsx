@@ -22,6 +22,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [savedInvoice, setSavedInvoice] = useState(null);
+  const [showSavedModal, setShowSavedModal] = useState(false);
 
   // Compile list of unique past customers to support autocompletion
   const uniqueCustomers = useMemo(() => {
@@ -240,6 +241,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       { id: Date.now(), productId: "", name: "", quantity: "", price: "", vat: 0, total: 0, vatApplicable: true, vatRate: 5, stock: 0 },
     ]);
     setMessage("");
+    setSavedInvoice(null);
+    setShowSavedModal(false);
   };
 
   const saveInvoice = async () => {
@@ -314,6 +317,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
         invNo: saved.invoiceNumber || current.invNo
       }));
       setSavedInvoice(saved);
+      setShowSavedModal(true);
       setMessage(`Saved ${saved.invoiceNumber}`);
       await onRefresh?.();
     } catch (err) {
@@ -559,8 +563,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             </button>
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print A4</button>
           </div>
-          {message && !savedInvoice && (
-            <div style={{ width: "100%", color: message.startsWith("Saved") ? "#2a7d4f" : "#c00026", fontSize: 13, fontWeight: 600 }}>
+          {message && (
+            <div style={{ width: "100%", color: (message.startsWith("Saved") || message.includes("already saved")) ? "#2a7d4f" : "#c00026", fontSize: 13, fontWeight: 600 }}>
               {message}
             </div>
           )}
@@ -704,12 +708,12 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       </div>
 
       {/* ── SAVED INVOICE SUCCESS MODAL ── */}
-      {savedInvoice && (
-        <div className="modal-overlay print-modal-overlay" onClick={() => setSavedInvoice(null)}>
+      {showSavedModal && savedInvoice && (
+        <div className="modal-overlay print-modal-overlay" onClick={() => setShowSavedModal(false)}>
           <div className="modal-content-wrapper" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <div className="modal-header">
               <h3>Invoice Saved</h3>
-              <button className="modal-close-btn" onClick={() => setSavedInvoice(null)}>
+              <button className="modal-close-btn" onClick={() => setShowSavedModal(false)}>
                 <X size={20} />
               </button>
             </div>
@@ -731,10 +735,10 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               )}
             </div>
             <div className="modal-footer-actions" style={{ justifyContent: "center", paddingBottom: "28px", borderTop: "none", background: "#fff", display: "flex", gap: "10px" }}>
-              <button className="btn-secondary" onClick={() => setSavedInvoice(null)} style={{ padding: "11px 20px" }}>
+              <button className="btn-secondary" onClick={() => setShowSavedModal(false)} style={{ padding: "11px 20px" }}>
                 Dismiss
               </button>
-              <button className="btn-primary" onClick={() => { setSavedInvoice(null); window.print(); }} style={{ padding: "11px 24px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <button className="btn-primary" onClick={() => { setShowSavedModal(false); window.print(); }} style={{ padding: "11px 24px", display: "flex", alignItems: "center", gap: "8px" }}>
                 <Printer size={16} /> Print Invoice
               </button>
             </div>

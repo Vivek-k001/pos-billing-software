@@ -5,7 +5,6 @@ const Login = ({ onLogin }) => {
   const [userRole, setUserRole]           = useState("admin");
   const [username, setUsername]           = useState("");
   const [password, setPassword]           = useState("");
-  const [rememberMe, setRememberMe]       = useState(false);
   const [showPassword, setShowPassword]   = useState(false);
   const [isLoading, setIsLoading]         = useState(false);
   const [errorMsg, setErrorMsg]           = useState("");
@@ -22,7 +21,7 @@ const Login = ({ onLogin }) => {
 
     try {
       if (onLogin) {
-        await onLogin({ email, password, rememberMe });
+        await onLogin({ email, password });
       }
     } catch (err) {
       setErrorMsg(err.message || "Invalid username or password");
@@ -49,9 +48,9 @@ const Login = ({ onLogin }) => {
           <h1 className="brand-title">POS Billing System</h1>
           <p className="brand-sub">Professional Invoice Management</p>
           <div className="brand-badges">
-            <span className="badge">⚡ Fast Billing</span>
-            <span className="badge">🧾 Tax Invoices</span>
-            <span className="badge">📊 Reports</span>
+            <span className="badge">Fast Billing</span>
+            <span className="badge">Tax Invoices</span>
+            <span className="badge">Reports</span>
           </div>
         </div>
 
@@ -86,7 +85,6 @@ const Login = ({ onLogin }) => {
                 setErrorMsg("");
               }}
             >
-              <span className="role-icon">👑</span>
               Admin
             </button>
             <button
@@ -99,7 +97,6 @@ const Login = ({ onLogin }) => {
                 setErrorMsg("");
               }}
             >
-              <span className="role-icon">👤</span>
               Staff
             </button>
           </div>
@@ -153,12 +150,6 @@ const Login = ({ onLogin }) => {
               </div>
             </div>
 
-            <div className="form-options">
-              <label className="remember-me">
-                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-                <span>Remember me</span>
-              </label>
-            </div>
 
             <button type="submit"
               className={`login-btn ${isLoading ? "loading" : ""}`}

@@ -19,46 +19,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
   const [message, setMessage] = useState("");
   const [isActionLoading, setIsActionLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState("db");
-  const [pdfFiles, setPdfFiles] = useState([]);
-  const [loadingPdfs, setLoadingPdfs] = useState(false);
 
-  useEffect(() => {
-    if (activeTab === "pdf") {
-      fetchPdfs();
-    }
-  }, [activeTab]);
-
-  const fetchPdfs = async () => {
-    setLoadingPdfs(true);
-    try {
-      const data = await api.getPdfHistory();
-      setPdfFiles(data || []);
-    } catch (err) {
-      console.error("Failed to load PDF history", err);
-    } finally {
-      setLoadingPdfs(false);
-    }
-  };
-
-  // Open a PDF using Electron's shell.openPath (native OS PDF viewer).
-  // Falls back to a friendly message if the file is missing or the API is unavailable.
-  const openPdfFile = async (filePath) => {
-    if (!filePath) {
-      setMessage("PDF file not found.");
-      return;
-    }
-    if (!window.electronAPI?.openPdf) {
-      // Fallback for browser / non-Electron environments
-      setMessage("PDF viewer is only available inside the desktop app.");
-      return;
-    }
-    const err = await window.electronAPI.openPdf(filePath);
-    if (err) {
-      // shell.openPath returns an error string when it fails
-      setMessage("PDF file not found.");
-    }
-  };
 
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
@@ -199,25 +160,6 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
-          <button 
-            className={activeTab === "db" ? "btn-primary" : "btn-secondary"} 
-            onClick={() => setActiveTab("db")}
-            style={{ borderRadius: "8px" }}
-          >
-            Database Records
-          </button>
-          <button 
-            className={activeTab === "pdf" ? "btn-primary" : "btn-secondary"} 
-            onClick={() => setActiveTab("pdf")}
-            style={{ borderRadius: "8px" }}
-          >
-            PDF Folder
-          </button>
-        </div>
-
-        {activeTab === "db" && (
         <div className="card" style={{ marginTop: "20px" }}>
           <div className="da-table-header">
             <h3 className="products-heading" style={{ margin: 0 }}>All Records</h3>
@@ -298,63 +240,6 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
             </table>
           </div>
         </div>
-        )}
-
-        {/* PDF History Table */}
-        {activeTab === "pdf" && (
-        <div className="card" style={{ marginTop: "20px" }}>
-          <div className="da-table-header">
-            <h3 className="products-heading" style={{ margin: 0 }}>Generated PDFs</h3>
-            <span className="da-inv-count">{pdfFiles.length} found</span>
-          </div>
-          <div className="table-scroll" style={{ marginTop: "14px" }}>
-            <table className="products-table">
-              <thead>
-                <tr>
-                  <th>PDF File Name</th>
-                  <th>Invoice Number</th>
-                  <th>Customer Name</th>
-                  <th>Generated Time</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingPdfs ? (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: "center", color: "#999", padding: 24 }}>
-                      Loading PDFs...
-                    </td>
-                  </tr>
-                ) : pdfFiles.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: "center", color: "#999", padding: 24 }}>
-                      No PDFs found in "Invoice History" folder.
-                    </td>
-                  </tr>
-                ) : (
-                  pdfFiles.map((pdf) => (
-                    <tr key={pdf.id}>
-                      <td style={{ fontWeight: 600, color: "#333" }}>{pdf.fileName}</td>
-                      <td style={{ fontWeight: 600, color: "#c00026" }}>{pdf.invoiceNumber}</td>
-                      <td>{pdf.customerName}</td>
-                      <td>{new Date(pdf.createdAt).toLocaleString("en-AE")}</td>
-                      <td>
-                        <button
-                          className="btn-action-view"
-                          onClick={() => openPdfFile(pdf.filePath)}
-                          title="Open PDF"
-                        >
-                          <Eye size={13} /> View / Print
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        )}
       </div>
 
       {/* ── PRINT & VIEW DIALOG MODAL ── */}

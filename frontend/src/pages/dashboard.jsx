@@ -155,18 +155,16 @@ const BackupStatusWidget = ({ api }) => {
       >
         <span>{icon}</span>
         <span>{stateText}</span>
-        {!status.configured && (
-          <button 
-            onClick={() => setShowConfig(!showConfig)}
-            style={{
-              background: "none", border: "none", cursor: "pointer", 
-              fontSize: "16px", padding: 0, marginLeft: "4px"
-            }}
-            title="Configure OneDrive Backup"
-          >
-            ⚙️
-          </button>
-        )}
+        <button 
+          onClick={() => setShowConfig(!showConfig)}
+          style={{
+            background: "none", border: "none", cursor: "pointer", 
+            fontSize: "16px", padding: 0, marginLeft: "4px"
+          }}
+          title="Configure OneDrive Backup"
+        >
+          ⚙️
+        </button>
       </div>
 
       {showConfig && (
