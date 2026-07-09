@@ -19,6 +19,34 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+app.get("/api/health/internet", async (req, res) => {
+  const dns = require("dns");
+  const https = require("https");
+  
+  const checkConnection = () => {
+    return new Promise((resolve) => {
+      dns.lookup("google.com", (err) => {
+        if (!err) return resolve(true);
+        dns.lookup("cloudflare.com", (err2) => {
+          if (!err2) return resolve(true);
+          
+          const request = https.get("https://clients3.google.com/generate_204", { timeout: 2500 }, (httpRes) => {
+            resolve(httpRes.statusCode === 204 || (httpRes.statusCode >= 200 && httpRes.statusCode < 300));
+          });
+          request.on("error", () => resolve(false));
+          request.on("timeout", () => {
+            request.destroy();
+            resolve(false);
+          });
+        });
+      });
+    });
+  };
+  
+  const isOnline = await checkConnection();
+  res.json({ online: isOnline });
+});
+
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/products", require("./routes/productRoutes"));
 app.use("/api/invoices", require("./routes/invoiceRoutes"));

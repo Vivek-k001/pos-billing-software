@@ -195,6 +195,67 @@ const BackupStatusWidget = ({ api }) => {
   );
 };
 
+const InternetStatusWidget = ({ api }) => {
+  const [isOnline, setIsOnline] = useState(true);
+
+  const verifyConnection = async () => {
+    if (!api || typeof api.checkInternetConnection !== "function") return;
+    try {
+      const res = await api.checkInternetConnection();
+      if (res && typeof res.online === "boolean") {
+        setIsOnline(res.online);
+      }
+    } catch (e) {
+      setIsOnline(false);
+    }
+  };
+
+  useEffect(() => {
+    // Initial check on mount
+    verifyConnection();
+
+    // Check periodically in the background (every 7 seconds)
+    const interval = setInterval(verifyConnection, 7000);
+
+    // Event listeners to trigger check immediately on connectivity state change detect
+    const handleOnlineEvent = () => verifyConnection();
+    const handleOfflineEvent = () => verifyConnection();
+
+    window.addEventListener("online", handleOnlineEvent);
+    window.addEventListener("offline", handleOfflineEvent);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", handleOnlineEvent);
+      window.removeEventListener("offline", handleOfflineEvent);
+    };
+  }, [api]);
+
+  const stateColor = isOnline ? "green" : "red";
+  const icon = isOnline ? "🟢" : "🔴";
+  const stateText = isOnline ? "Internet: Connected" : "Internet: Offline";
+
+  return (
+    <div className="backup-widget-container">
+      <div 
+        className={`backup-widget glass ${stateColor}`} 
+        style={{
+          display: "flex", alignItems: "center", gap: "8px", 
+          padding: "8px 16px", borderRadius: "50px", 
+          background: "rgba(255, 255, 255, 0.4)",
+          backdropFilter: "blur(10px)",
+          border: "1px solid rgba(255, 255, 255, 0.5)",
+          boxShadow: "0 4px 6px rgba(0,0,0,0.05)",
+          color: "#333", fontWeight: "600", fontSize: "14px"
+        }}
+      >
+        <span>{icon}</span>
+        <span>{stateText}</span>
+      </div>
+    </div>
+  );
+};
+
 const Dashboard = ({ products = [], invoices = [], api }) => {
   const todayLabel = new Date().toLocaleDateString("en-AE", {
     weekday: "long",
@@ -243,7 +304,10 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
             </div>
             <div className="da-badge">Admin View</div>
           </div>
-          <BackupStatusWidget api={api} />
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }}>
+            <BackupStatusWidget api={api} />
+            <InternetStatusWidget api={api} />
+          </div>
         </div>
 
         <div className="da-stats-row">

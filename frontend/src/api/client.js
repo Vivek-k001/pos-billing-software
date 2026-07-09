@@ -74,6 +74,7 @@ export const createApi = (session) => {
     getPdfHistory: () => request("/invoices/pdfs"),
     getPdfPath: (invoiceNumber) => request(`/invoices/pdf-path/${encodeURIComponent(invoiceNumber)}`),
     getExcelBackupStatus: () => request("/backup/excel-status"),
-    updateSettings: (payload) => request("/backup/settings", { method: "PUT", body: JSON.stringify(payload) })
+    updateSettings: (payload) => request("/backup/settings", { method: "PUT", body: JSON.stringify(payload) }),
+    checkInternetConnection: () => request("/health/internet")
   };
 };
