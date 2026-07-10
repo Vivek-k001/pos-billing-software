@@ -27,18 +27,24 @@ const Sidebar = () => {
   const ownerNavItems = [
     { label: "Dashboard",       icon: <LayoutDashboard size={17}/>, path: "/dashboard"      },
     { label: "Products",        icon: <Package size={17}/>,          path: "/products"       },
+    { label: "Invoice Entry",   icon: <FileText size={17}/>,        path: "/invoice"        },
     { label: "Invoice History", icon: <History size={17}/>,         path: "/invoices"       },
     { label: "Daily Report",    icon: <BarChart2 size={17}/>,       path: "/daily-report"   },
     { label: "Monthly Report",  icon: <BarChart3 size={17}/>,       path: "/monthly-report" },
   ];
 
+  // Staff Module (Temporarily Disabled)
+  // TODO: Re-enable if Staff functionality is needed in the future.
+  /*
   const staffNavItems = [
     { label: "Invoice Entry",   icon: <FileText size={17}/>,        path: "/invoice"        },
     { label: "Invoice History", icon: <History size={17}/>,         path: "/invoices"       },
     { label: "Daily Report",    icon: <BarChart2 size={17}/>,       path: "/daily-report"   },
   ];
+  */
 
-  const navItems = isOwner ? ownerNavItems : staffNavItems;
+  // const navItems = isOwner ? ownerNavItems : staffNavItems;
+  const navItems = ownerNavItems;
 
   const handleNav = (path) => {
     navigate(path);
@@ -74,8 +80,12 @@ const Sidebar = () => {
           <span>IMAGE OFFICE</span>
         </div>
 
-        <div className={`sb-role-badge ${isOwner ? "admin" : "staff"}`}>
+        {/* Staff Module (Temporarily Disabled) */}
+        {/* <div className={`sb-role-badge ${isOwner ? "admin" : "staff"}`}>
           {isOwner ? "👑 Admin" : "👤 Staff"} — {username}
+        </div> */}
+        <div className="sb-role-badge admin">
+          👑 Admin — {username}
         </div>
 
         <nav className="sb-nav">

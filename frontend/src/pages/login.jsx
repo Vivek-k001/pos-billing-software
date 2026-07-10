@@ -17,7 +17,9 @@ const Login = ({ onLogin }) => {
     // Map simple username 'admin'/'staff' to the expected emails, or just use as email
     let email = username.trim().toLowerCase();
     if (userRole === "admin" && email === "admin") email = "admin@pos.com";
-    if (userRole === "staff" && email === "staff") email = "staff@pos.com";
+    // Staff Module (Temporarily Disabled)
+    // TODO: Re-enable if Staff functionality is needed in the future.
+    // if (userRole === "staff" && email === "staff") email = "staff@pos.com";
 
     try {
       if (onLogin) {
@@ -74,6 +76,9 @@ const Login = ({ onLogin }) => {
           </div>
 
           {/* Role Selector Tabs */}
+          {/* Staff Module (Temporarily Disabled) */}
+          {/* TODO: Re-enable if Staff functionality is needed in the future. */}
+          {/*
           <div className="role-tabs">
             <button
               type="button"
@@ -100,6 +105,7 @@ const Login = ({ onLogin }) => {
               Staff
             </button>
           </div>
+          */}
 
           {errorMsg && (
             <div className="error-msg">
@@ -117,7 +123,9 @@ const Login = ({ onLogin }) => {
               <label htmlFor="username">Username or Email</label>
               <div className="input-wrapper">
                 <input id="username" type="text" 
-                  placeholder={userRole === "admin" ? "Enter 'admin'" : "Enter 'staff'"}
+                  // Staff Module (Temporarily Disabled)
+                  // placeholder={userRole === "admin" ? "Enter 'admin'" : "Enter 'staff'"}
+                  placeholder="Enter 'admin'"
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username" required />
               </div>

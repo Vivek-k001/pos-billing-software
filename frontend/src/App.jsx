@@ -104,7 +104,10 @@ function App() {
         <Route
           path="/"
           element={session?.token ? (
-            <Navigate to={session.user?.role === "admin" ? "/dashboard" : "/invoice"} replace />
+            // Staff Module (Temporarily Disabled)
+            // TODO: Re-enable if Staff functionality is needed in the future.
+            // <Navigate to={session.user?.role === "admin" ? "/dashboard" : "/invoice"} replace />
+            <Navigate to="/dashboard" replace />
           ) : (
             <Login onLogin={handleLogin} />
           )}
@@ -129,7 +132,9 @@ function App() {
         <Route
           path="/daily-report"
           element={
-            <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
+            // Staff Module (Temporarily Disabled)
+            // <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
               <DailyReport invoices={invoices} />
             </ProtectedRoute>
           }
@@ -145,7 +150,9 @@ function App() {
         <Route
           path="/invoice"
           element={
-            <ProtectedRoute session={session} allowedRoles={["staff"]}>
+            // Staff Module (Temporarily Disabled)
+            // <ProtectedRoute session={session} allowedRoles={["staff"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
               <StaffDashboard productsCatalog={products} onCreateInvoice={createInvoice} onRefresh={loadData} invoices={invoices} api={api} />
             </ProtectedRoute>
           }
@@ -153,7 +160,9 @@ function App() {
         <Route
           path="/invoices"
           element={
-            <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
+            // Staff Module (Temporarily Disabled)
+            // <ProtectedRoute session={session} allowedRoles={["admin", "staff"]}>
+            <ProtectedRoute session={session} allowedRoles={["admin"]}>
               <InvoicesHistory invoices={invoices} onRefresh={loadData} api={api} />
             </ProtectedRoute>
           }
