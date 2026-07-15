@@ -59,7 +59,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
       await api.voidInvoice(id);
       setMessage("Invoice voided successfully!");
       // If the voided invoice is currently opened in print modal, update its status in selectedInvoice state
-      if (selectedInvoice && selectedInvoice._id === id) {
+      if (selectedInvoice && selectedInvoice.id === id) {
         setSelectedInvoice((prev) => ({ ...prev, status: "Voided" }));
       }
       await onRefresh?.();
@@ -181,7 +181,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
               </thead>
               <tbody>
                 {filteredInvoices.map((invoice) => (
-                  <tr key={invoice._id} style={{ opacity: invoice.status === "Voided" ? 0.6 : 1 }}>
+                  <tr key={invoice.id} style={{ opacity: invoice.status === "Voided" ? 0.6 : 1 }}>
                     <td style={{ fontWeight: 600, color: "#c00026" }}>{invoice.invoiceNumber}</td>
                     <td>{invoice.date ? new Date(invoice.date).toLocaleDateString("en-AE") : "—"}</td>
                     <td>
@@ -219,7 +219,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         {isOwner && invoice.status !== "Voided" && (
                           <button
                             className="btn-void"
-                            onClick={() => handleVoid(invoice._id)}
+                            onClick={() => handleVoid(invoice.id)}
                             title="Void Invoice"
                           >
                             <ShieldAlert size={13} /> Void
@@ -369,7 +369,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     </thead>
                     <tbody>
                       {selectedInvoice.items?.map((p,i)=>(
-                        <tr key={p._id || i} className={i%2===1?"row-pink":""}>
+                        <tr key={p.id || i} className={i%2===1?"row-pink":""}>
                           <td className="col-no">{i+1}</td>
                           <td className="col-particulars text-left">
                             {p.name}
@@ -435,7 +435,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
               {isOwner && selectedInvoice.status !== "Voided" && (
                 <button
                   className="btn-void"
-                  onClick={() => handleVoid(selectedInvoice._id)}
+                  onClick={() => handleVoid(selectedInvoice.id)}
                   disabled={isActionLoading}
                   style={{ marginRight: "auto" }}
                 >

@@ -21,7 +21,7 @@ export const normalizeInvoice = (invoice) => {
   const items = Array.isArray(invoice.items) ? invoice.items : [];
 
   return {
-    id: invoice._id || invoice.invoiceNumber,
+    id: invoice.id || invoice.invoiceNumber,
     invNo: invoice.invoiceNumber || "",
     customer: invoice.customer?.name || "Walk-in",
     items: items.reduce((sum, item) => sum + Number(item.qty || 0), 0),

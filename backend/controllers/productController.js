@@ -1,11 +1,10 @@
 const { db } = require("../config/db");
 
-// Helper to format SQLite product row to MongoDB style object expected by frontend
+// Helper to format SQLite product row to the object structure expected by frontend
 const formatProduct = (p) => {
   if (!p) return null;
   return {
     ...p,
-    _id: String(p.id),
     vatApplicable: Boolean(p.vatApplicable)
   };
 };

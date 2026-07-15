@@ -99,7 +99,7 @@ const ProductManagement = () => {
       stock: product.stock || 0,
       vat: product.vat || "5"
     });
-    setEditingId(product._id || product.id);
+    setEditingId(product.id);
     setShowModal(true);
   };
 
@@ -178,7 +178,7 @@ const ProductManagement = () => {
                   </tr>
                 ) : (
                   products.map(product => (
-                    <tr key={product._id || product.id}>
+                    <tr key={product.id}>
                       <td style={{ fontWeight: 600 }}>{product.name}</td>
                       <td>{product.sku}</td>
                       <td>{product.category}</td>
@@ -197,7 +197,7 @@ const ProductManagement = () => {
                           </button>
                           <button 
                             className="action-btn delete-btn"
-                            onClick={() => setDeleteConfirm(product._id || product.id)}
+                            onClick={() => setDeleteConfirm(product.id)}
                             title="Delete product">
                             <Trash2 size={16} />
                           </button>

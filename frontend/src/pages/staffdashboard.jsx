@@ -97,7 +97,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
 
       return {
         ...p,
-        productId: product._id,
+        productId: product.id,
         name: product.name,
         price: product.price,
         stock: product.stock || 0,
@@ -188,7 +188,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       const matchedProduct = field === "name" ? findCatalogProduct(value) : null;
 
       if (matchedProduct) {
-        u.productId = matchedProduct._id;
+        u.productId = matchedProduct.id;
         u.name = matchedProduct.name;
         u.price = matchedProduct.price;
         u.stock = matchedProduct.stock || 0;
@@ -486,7 +486,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                         {activeProductRowId === p.id && getProductSuggestions(p.name).length > 0 && (
                           <ul className="suggestions-dropdown" style={{ position: "absolute", zIndex: 10, width: "220px", background: "#fff", border: "1px solid #ccc" }}>
                             {getProductSuggestions(p.name).map((product) => (
-                              <li key={product._id} onMouseDown={() => selectProduct(p.id, product)} style={{ padding: "8px", cursor: "pointer", borderBottom: "1px solid #eee" }}>
+                              <li key={product.id} onMouseDown={() => selectProduct(p.id, product)} style={{ padding: "8px", cursor: "pointer", borderBottom: "1px solid #eee" }}>
                                 <strong>{product.name}</strong>
                                 {product.sku && <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>SKU: {product.sku}</span>}
                                 <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Stock: {product.stock} | Price: AED {product.price}</span>

@@ -10,11 +10,11 @@ const addMonths = (date, months) => {
   return warrantyUntil;
 };
 
-// Helper to format SQLite invoice and items into MongoDB style nested objects expected by frontend
+// Helper to format SQLite invoice and items into nested objects expected by frontend
 const formatInvoice = (inv, items = []) => {
   if (!inv) return null;
   return {
-    _id: String(inv.id),
+    id: String(inv.id),
     invoiceNumber: inv.invoiceNumber,
     date: inv.date,
     customer: {
@@ -24,7 +24,7 @@ const formatInvoice = (inv, items = []) => {
       trn: inv.customerTrn || ""
     },
     items: items.map(item => ({
-      _id: String(item.id),
+      id: String(item.id),
       productId: item.productId,
       name: item.name,
       qty: item.qty,

@@ -3,7 +3,7 @@ import Sidebar from "../components/sidebar";
 import { groupInvoicesByWeek, normalizeInvoice, toMonthKey } from "../utils/reports";
 import "./dashboard.css";
 
-const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const MonthlyReport = ({ invoices = [] }) => {
   const now = new Date();
@@ -36,23 +36,22 @@ const MonthlyReport = ({ invoices = [] }) => {
           <div>
             <h2 className="page-title">
               Monthly Report
-              <span style={{
-                marginLeft: 10, fontSize: 11, background: "#fff0f2",
-                color: "#c00026", padding: "3px 9px", borderRadius: 20,
-                fontWeight: 600, verticalAlign: "middle"
-              }}>Admin Only</span>
             </h2>
             <p className="page-subtitle">Full monthly analytics and breakdown</p>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-              style={{ padding: "9px 12px", border: "1.5px solid #e8e0e2",
-                borderRadius: "8px", fontSize: 13, fontFamily: "DM Sans,sans-serif", outline: "none" }}>
+              style={{
+                padding: "9px 12px", border: "1.5px solid #e8e0e2",
+                borderRadius: "8px", fontSize: 13, fontFamily: "DM Sans,sans-serif", outline: "none"
+              }}>
               {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
             </select>
             <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-              style={{ padding: "9px 12px", border: "1.5px solid #e8e0e2",
-                borderRadius: "8px", fontSize: 13, fontFamily: "DM Sans,sans-serif", outline: "none" }}>
+              style={{
+                padding: "9px 12px", border: "1.5px solid #e8e0e2",
+                borderRadius: "8px", fontSize: 13, fontFamily: "DM Sans,sans-serif", outline: "none"
+              }}>
               {[2023, 2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
