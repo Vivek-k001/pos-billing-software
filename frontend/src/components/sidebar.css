@@ -11,7 +11,7 @@
 /* ── Sidebar panel ── */
 .sidebar {
   width: 220px;
-  min-height: 100vh;
+  height: 100vh;
   background: #fff;
   border-right: 1px solid #f0dfe4;
   padding: 22px 14px 20px;
@@ -20,9 +20,11 @@
   gap: 4px;
   flex-shrink: 0;
   font-family: 'DM Sans', sans-serif;
-  /* Desktop: normal flow */
-  position: relative;
+  /* Desktop: fixed flow */
+  position: sticky;
+  top: 0;
   z-index: 100;
+  overflow-y: auto;
 }
 
 /* Close button — hidden on desktop */

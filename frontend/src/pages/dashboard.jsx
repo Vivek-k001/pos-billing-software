@@ -84,11 +84,18 @@ const BackupStatusWidget = ({ api }) => {
   const [showConfig, setShowConfig] = useState(false);
   const [onedrivePath, setOnedrivePath] = useState("");
 
+  // --- New state for Hybrid approach UX (Easy to remove later) ---
+  const [saveState, setSaveState] = useState("idle"); // "idle" | "saving" | "success"
+  const [showToast, setShowToast] = useState(false);
+
   const loadStatus = async () => {
     if (!api) return;
     try {
       const res = await api.getExcelBackupStatus();
       setStatus(res);
+      if (res.onedrivePath !== undefined) {
+        setOnedrivePath(res.onedrivePath);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -102,11 +109,26 @@ const BackupStatusWidget = ({ api }) => {
 
   const handleSaveConfig = async () => {
     if (!api) return;
+    setSaveState("saving");
     try {
       await api.updateSettings({ onedrivePath });
-      setShowConfig(false);
+
+      // Artificial minimum delay for smooth spinning animation perception
+      await new Promise(r => setTimeout(r, 800));
+
+      setSaveState("success");
+      setShowToast(true); // Trigger the glassmorphic slide in
       loadStatus();
+
+      // Auto-reset state and hide configuring window after 3s
+      setTimeout(() => {
+        setShowToast(false);
+        setSaveState("idle");
+        setShowConfig(false);
+      }, 3000);
+
     } catch (e) {
+      setSaveState("idle");
       alert("Failed to save settings: " + e.message);
     }
   };
@@ -141,11 +163,32 @@ const BackupStatusWidget = ({ api }) => {
 
   return (
     <div className="backup-widget-container" style={{ position: "relative" }}>
-      <div 
-        className={`backup-widget glass ${stateColor}`} 
+
+      {/* ── Keyframes injected for our animations ── */}
+      <style>{`
+        @keyframes toastSlideIn {
+          0% { transform: translate(100%, 20px) scale(0.9); opacity: 0; }
+          100% { transform: translate(0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes toastSlideOut {
+          0% { transform: translate(0, 0) scale(1); opacity: 1; }
+          100% { transform: translate(100%, -20px) scale(0.9); opacity: 0; }
+        }
+        @keyframes spinGear {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        @keyframes shrinkProgress {
+          0% { width: 100%; }
+          100% { width: 0%; }
+        }
+      `}</style>
+
+      <div
+        className={`backup-widget glass ${stateColor}`}
         style={{
-          display: "flex", alignItems: "center", gap: "8px", 
-          padding: "8px 16px", borderRadius: "50px", 
+          display: "flex", alignItems: "center", gap: "8px",
+          padding: "8px 16px", borderRadius: "50px",
           background: "rgba(255, 255, 255, 0.4)",
           backdropFilter: "blur(10px)",
           border: "1px solid rgba(255, 255, 255, 0.5)",
@@ -155,10 +198,10 @@ const BackupStatusWidget = ({ api }) => {
       >
         <span>{icon}</span>
         <span>{stateText}</span>
-        <button 
+        <button
           onClick={() => setShowConfig(!showConfig)}
           style={{
-            background: "none", border: "none", cursor: "pointer", 
+            background: "none", border: "none", cursor: "pointer",
             fontSize: "16px", padding: 0, marginLeft: "4px"
           }}
           title="Configure OneDrive Backup"
@@ -178,17 +221,90 @@ const BackupStatusWidget = ({ api }) => {
           <p style={{ fontSize: "11px", color: "#666", margin: 0 }}>
             Enter the local path to your OneDrive folder (e.g., C:\Users\User\OneDrive\POS Backups)
           </p>
-          <input 
-            type="text" 
-            value={onedrivePath} 
+          <input
+            type="text"
+            value={onedrivePath}
             onChange={(e) => setOnedrivePath(e.target.value)}
             style={{ padding: "6px", fontSize: "12px", borderRadius: "4px", border: "1px solid #ccc" }}
             placeholder="C:\..."
           />
           <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
-            <button onClick={() => setShowConfig(false)} style={{ padding: "4px 8px", fontSize: "12px", background: "#f0f0f0", border: "none", borderRadius: "4px", cursor: "pointer" }}>Cancel</button>
-            <button onClick={handleSaveConfig} style={{ padding: "4px 8px", fontSize: "12px", background: "#c00026", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>Save</button>
+            <button
+              onClick={() => setShowConfig(false)}
+              disabled={saveState !== "idle"}
+              style={{ padding: "4px 8px", fontSize: "12px", background: "#f0f0f0", border: "none", borderRadius: "4px", cursor: saveState !== "idle" ? "not-allowed" : "pointer", opacity: saveState !== "idle" ? 0.6 : 1 }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSaveConfig}
+              disabled={saveState !== "idle"}
+              style={{
+                padding: "4px 12px",
+                fontSize: "12px",
+                background: saveState === "success" ? "#2a7d4f" : "#c00026",
+                color: "white",
+                border: "none",
+                borderRadius: "4px",
+                cursor: saveState !== "idle" ? "not-allowed" : "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                transition: "all 0.3s ease",
+                minWidth: "85px",
+                justifyContent: "center"
+              }}
+            >
+              {saveState === "idle" && "Save"}
+              {saveState === "saving" && (
+                <>
+                  <span style={{ display: "inline-block", animation: "spinGear 1.2s linear infinite", lineHeight: "1" }}>⚙️</span>
+                  Saving...
+                </>
+              )}
+              {saveState === "success" && (
+                <>
+                  ✅ Saved!
+                </>
+              )}
+            </button>
           </div>
+        </div>
+      )}
+
+      {/* ── Fixed Toast Popup ── */}
+      {showToast && (
+        <div style={{
+          position: "fixed",
+          bottom: "30px",
+          right: "30px",
+          zIndex: 9999,
+          background: "rgba(255, 255, 255, 0.8)",
+          backdropFilter: "blur(16px)",
+          border: "1px solid rgba(255,255,255,0.7)",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.1)",
+          borderRadius: "12px",
+          padding: "16px 20px",
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          overflow: "hidden",
+          animation: "toastSlideIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards"
+        }}>
+          <div style={{ fontSize: "24px", lineHeight: "1" }}>✅</div>
+          <div>
+            <div style={{ fontSize: "14px", fontWeight: "700", color: "#111" }}>Setup Complete</div>
+            <div style={{ fontSize: "12px", color: "#666", marginTop: "2px" }}>OneDrive sync is successfully configured.</div>
+          </div>
+          {/* Progress bar line at the bottom */}
+          <div style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            height: "4px",
+            background: "linear-gradient(90deg, #2a7d4f, #4cc380)",
+            animation: "shrinkProgress 3s linear forwards"
+          }} />
         </div>
       )}
     </div>
@@ -237,11 +353,11 @@ const InternetStatusWidget = ({ api }) => {
 
   return (
     <div className="backup-widget-container">
-      <div 
-        className={`backup-widget glass ${stateColor}`} 
+      <div
+        className={`backup-widget glass ${stateColor}`}
         style={{
-          display: "flex", alignItems: "center", gap: "8px", 
-          padding: "8px 16px", borderRadius: "50px", 
+          display: "flex", alignItems: "center", gap: "8px",
+          padding: "8px 16px", borderRadius: "50px",
           background: "rgba(255, 255, 255, 0.4)",
           backdropFilter: "blur(10px)",
           border: "1px solid rgba(255, 255, 255, 0.5)",

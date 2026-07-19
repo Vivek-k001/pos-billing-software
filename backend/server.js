@@ -22,14 +22,14 @@ app.get("/api/health", (req, res) => {
 app.get("/api/health/internet", async (req, res) => {
   const dns = require("dns");
   const https = require("https");
-  
+
   const checkConnection = () => {
     return new Promise((resolve) => {
       dns.lookup("google.com", (err) => {
         if (!err) return resolve(true);
         dns.lookup("cloudflare.com", (err2) => {
           if (!err2) return resolve(true);
-          
+
           const request = https.get("https://clients3.google.com/generate_204", { timeout: 2500 }, (httpRes) => {
             resolve(httpRes.statusCode === 204 || (httpRes.statusCode >= 200 && httpRes.statusCode < 300));
           });
@@ -42,7 +42,7 @@ app.get("/api/health/internet", async (req, res) => {
       });
     });
   };
-  
+
   const isOnline = await checkConnection();
   res.json({ online: isOnline });
 });

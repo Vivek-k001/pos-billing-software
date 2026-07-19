@@ -124,8 +124,8 @@ const Login = ({ onLogin }) => {
               <div className="input-wrapper">
                 <input id="username" type="text" 
                   // Staff Module (Temporarily Disabled)
-                  // placeholder={userRole === "admin" ? "Enter 'admin'" : "Enter 'staff'"}
-                  placeholder="Enter 'admin'"
+                  // placeholder={userRole === "admin" ? "Enter username" : "Enter 'staff'"}
+                  placeholder="Enter username"
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username" required />
               </div>

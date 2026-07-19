@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import Sidebar from "../components/sidebar";
 import { createApi, readSession } from "../api/client";
 import "./productManagement.css";
-import { Plus, Edit2, Trash2, X } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Search, Package, AlertTriangle, XCircle, Wallet } from "lucide-react";
 
 const ProductManagement = () => {
   const session = readSession();
@@ -14,6 +14,7 @@ const ProductManagement = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -23,6 +24,63 @@ const ProductManagement = () => {
     stock: "0",
     vat: "5"
   });
+
+  const timeAgo = (dateValue) => {
+    if (!dateValue) return "Just now";
+    
+    let parsedString = dateValue;
+    if (typeof dateValue === "string" && !dateValue.includes("Z") && !dateValue.includes("T")) {
+      // SQLite CURRENT_TIMESTAMP returns "YYYY-MM-DD HH:MM:SS" in UTC.
+      // We must append "Z" so the browser parses it as UTC time, not local time.
+      parsedString = dateValue.replace(" ", "T") + "Z";
+    }
+
+    let d = new Date(parsedString);
+    if (isNaN(d.getTime())) return "Unknown";
+
+    const seconds = Math.floor((new Date() - d) / 1000);
+    // If it's a tiny bit negative due to clock skew, say Just now
+    if (seconds < 5) return "Just now";
+    
+    let interval = seconds / 31536000;
+    if (interval >= 1) return Math.floor(interval) + (Math.floor(interval) === 1 ? " yr ago" : " yrs ago");
+    interval = seconds / 2592000;
+    if (interval >= 1) return Math.floor(interval) + (Math.floor(interval) === 1 ? " mo ago" : " mos ago");
+    interval = seconds / 86400;
+    if (interval >= 1) return Math.floor(interval) + (Math.floor(interval) === 1 ? " day ago" : " days ago");
+    interval = seconds / 3600;
+    if (interval >= 1) return Math.floor(interval) + (Math.floor(interval) === 1 ? " hr ago" : " hrs ago");
+    interval = seconds / 60;
+    if (interval >= 1) return Math.floor(interval) + (Math.floor(interval) === 1 ? " min ago" : " mins ago");
+    return "Just now";
+  };
+
+  // Derived Stats
+  const stats = useMemo(() => {
+    let total = products.length;
+    let lowStock = 0;
+    let outOfStock = 0;
+    let inventoryValue = 0;
+
+    products.forEach(p => {
+      const s = p.stock || 0;
+      if (s === 0) outOfStock++;
+      else if (s < 10) lowStock++;
+      inventoryValue += s * (parseFloat(p.price) || 0);
+    });
+
+    return { total, lowStock, outOfStock, inventoryValue };
+  }, [products]);
+
+  // Filtered Products
+  const filteredProducts = useMemo(() => {
+    if (!searchTerm) return products;
+    const lowerSearch = searchTerm.toLowerCase();
+    return products.filter(p => 
+      p.name.toLowerCase().includes(lowerSearch) || 
+      (p.sku && p.sku.toLowerCase().includes(lowerSearch))
+    );
+  }, [products, searchTerm]);
 
   // Load products
   const loadProducts = async () => {
@@ -131,64 +189,153 @@ const ProductManagement = () => {
     resetForm();
     setShowModal(true);
   };
+  
+  // Render stock bar indicator
+  const renderStockBar = (stock) => {
+    const s = stock || 0;
+    
+    let colorClass = "stock-bar-green";
+    let statusId = "In Stock";
+    let percentage = 100; // Visually full if it is In Stock
+    
+    if (s === 0) {
+      colorClass = "stock-bar-red";
+      percentage = 5; // tiny blip
+      statusId = "Out of Stock";
+    } else if (s < 10) {
+      colorClass = "stock-bar-yellow";
+      // Scale visual width proportionally for low stock (e.g. 1 = 10%, 9 = 90%)
+      percentage = Math.max((s / 10) * 100, 10);
+      statusId = "Low Stock";
+    }
+
+    return (
+      <div className="stock-indicator-wrapper">
+        <div className="stock-count-text">
+          <span className="current-stock">{s}</span>
+          <span className="stock-status-label">{statusId}</span>
+        </div>
+        <div className="stock-bar-bg">
+          <div className={`stock-bar-fill ${colorClass}`} style={{ width: `${percentage}%` }}></div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="page-layout">
       <Sidebar />
       <div className="page-main">
-        <div className="page-header">
+        <div className="page-header slim-header">
           <div>
             <h2 className="page-title">Product Management</h2>
-            <p className="page-subtitle">Add, edit, or remove products from your inventory</p>
+            <p className="page-subtitle">Track and manage your inventory</p>
           </div>
-          <button className="add-btn" onClick={handleAddNew}>
-            <Plus size={18} /> Add Product
-          </button>
+          <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
+            <div className="search-box" style={{ width: "260px" }}>
+              <Search className="search-icon" size={18} />
+              <input 
+                type="text" 
+                placeholder="Search products or SKU..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <button className="add-btn premium-btn" onClick={handleAddNew}>
+              <Plus size={18} /> Add Product
+            </button>
+          </div>
         </div>
 
         {error && (
-          <div className="error-banner">
+          <div className="error-banner animate-fade-in">
             <span>{error}</span>
             <button onClick={() => setError("")}><X size={16} /></button>
           </div>
         )}
 
+        {/* 4 KPI Boxes */}
+        <div className="kpi-grid">
+          <div className="kpi-card">
+            <div className="kpi-icon-wrapper" style={{ background: "#fef0f4", color: "#c00026" }}>
+              <Package size={22} />
+            </div>
+            <div className="kpi-info">
+              <span className="kpi-label">Total Products</span>
+              <span className="kpi-value">{stats.total}</span>
+              <span className="kpi-sub">All active products</span>
+            </div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-icon-wrapper" style={{ background: "#fff9e6", color: "#e6a23c" }}>
+              <AlertTriangle size={22} />
+            </div>
+            <div className="kpi-info">
+              <span className="kpi-label">Low Stock</span>
+              <span className="kpi-value">{stats.lowStock}</span>
+              <span className="kpi-sub">Need restocking</span>
+            </div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-icon-wrapper" style={{ background: "#fdeced", color: "#e02424" }}>
+              <XCircle size={22} />
+            </div>
+            <div className="kpi-info">
+              <span className="kpi-label">Out of Stock</span>
+              <span className="kpi-value">{stats.outOfStock}</span>
+              <span className="kpi-sub">Currently unavailable</span>
+            </div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-icon-wrapper" style={{ background: "#ebf5f0", color: "#2a7d4f" }}>
+              <Wallet size={22} />
+            </div>
+            <div className="kpi-info">
+              <span className="kpi-label">Inventory Value</span>
+              <span className="kpi-value">AED {stats.inventoryValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span className="kpi-sub">Total stock value</span>
+            </div>
+          </div>
+        </div>
+
         {loading && <div className="loading-bar">Loading...</div>}
 
-        <div className="card">
+        <div className="card glass-card">
           <div className="table-scroll">
-            <table className="products-table">
+            <table className="products-table premium-table">
               <thead>
                 <tr>
                   <th>Product Name</th>
                   <th>SKU</th>
                   <th>Category</th>
                   <th>Price (AED)</th>
-                  <th>Stock</th>
+                  <th style={{ width: "160px" }}>Status</th>
+                  <th>Updated</th>
                   <th>VAT (%)</th>
-                  <th>Actions</th>
+                  <th className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {products.length === 0 ? (
+                {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: "center", padding: "30px", color: "#999" }}>
-                      No products yet. Click "Add Product" to create one.
+                    <td colSpan="7" style={{ textAlign: "center", padding: "40px", color: "#999" }}>
+                      {searchTerm ? "No products found matching your search." : "No products yet. Click 'Add Product' to create one."}
                     </td>
                   </tr>
                 ) : (
-                  products.map(product => (
-                    <tr key={product.id}>
-                      <td style={{ fontWeight: 600 }}>{product.name}</td>
-                      <td>{product.sku}</td>
+                  filteredProducts.map(product => (
+                    <tr key={product.id} className="table-row-hover">
+                      <td style={{ fontWeight: 600, color: "#111" }}>{product.name}</td>
+                      <td><span className="sku-badge">{product.sku}</span></td>
                       <td>{product.category}</td>
-                      <td>{parseFloat(product.price).toFixed(2)}</td>
-                      <td style={{ fontWeight: 600, color: product.stock < 10 ? "#c00026" : "#2a7d4f" }}>
-                        {product.stock || 0}
-                      </td>
-                      <td>{product.vat || 5}%</td>
+                      <td style={{ fontWeight: 500 }}>{parseFloat(product.price).toFixed(2)}</td>
                       <td>
-                        <div className="action-buttons">
+                        {renderStockBar(product.stock)}
+                      </td>
+                      <td style={{ color: "#777", fontSize: "13px" }}>{timeAgo(product.updatedAt)}</td>
+                      <td>{product.vat || 5}%</td>
+                      <td className="text-right">
+                        <div className="action-buttons-overlay">
                           <button 
                             className="action-btn edit-btn"
                             onClick={() => handleEdit(product)}

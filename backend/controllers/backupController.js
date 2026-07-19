@@ -356,21 +356,21 @@ exports.getExcelBackupStatus = async (req, res) => {
     const onedrivePath = settings && settings.onedrivePath ? settings.onedrivePath.trim() : "";
 
     if (!onedrivePath) {
-      return res.json({ configured: false, lastBackup: null });
+      return res.json({ configured: false, lastBackup: null, onedrivePath: "" });
     }
 
     const backupTxtPath = require("path").join(onedrivePath, "last_backup.txt");
     if (!require("fs").existsSync(backupTxtPath)) {
-      return res.json({ configured: true, lastBackup: null });
+      return res.json({ configured: true, lastBackup: null, onedrivePath });
     }
 
     const raw = require("fs").readFileSync(backupTxtPath, "utf8").trim();
     const ts = new Date(raw);
     if (isNaN(ts.getTime())) {
-      return res.json({ configured: true, lastBackup: null });
+      return res.json({ configured: true, lastBackup: null, onedrivePath });
     }
 
-    res.json({ configured: true, lastBackup: ts.toISOString() });
+    res.json({ configured: true, lastBackup: ts.toISOString(), onedrivePath });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

@@ -85,7 +85,7 @@ const Sidebar = () => {
           {isOwner ? "👑 Admin" : "👤 Staff"} — {username}
         </div> */}
         <div className="sb-role-badge admin">
-          Admin — {username}
+          Admin owner
         </div>
 
         <nav className="sb-nav">
