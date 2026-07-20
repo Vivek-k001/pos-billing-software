@@ -66,8 +66,8 @@ app.use((req, res, next) => {
   next();
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+const server = app.listen(PORT, '127.0.0.1', () => {
+  console.log(`Server running privately on http://127.0.0.1:${PORT}`);
   connectDB()
     .then(() => {
       console.log("Database initialized");
