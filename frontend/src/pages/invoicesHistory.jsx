@@ -369,7 +369,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     </thead>
                     <tbody>
                       {selectedInvoice.items?.map((p,i)=>(
-                        <tr key={p.id || i} className={i%2===1?"row-pink":""}>
+                        <tr key={p.id || i}>
                           <td className="col-no">{i+1}</td>
                           <td className="col-particulars text-left">
                             {p.name}
@@ -383,16 +383,14 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         </tr>
                       ))}
                       {Array.from({length:Math.max(0,EMPTY_ROWS-(selectedInvoice.items?.length || 0))}).map((_,i)=>(
-                        <tr key={`e-${i}`} className={((selectedInvoice.items?.length || 0)+i)%2===1?"row-pink empty-row":"empty-row"}>
-                          <td/><td/><td/><td/><td/><td/>
+                        <tr key={`e-${i}`} className="empty-row">
+                          <td/><td/><td/><td/><td/><td className="col-total"/>
                         </tr>
                       ))}
                     </tbody>
-                  </table>
-                  <table className="footer-table">
-                    <tbody>
+                    <tfoot>
                       <tr>
-                        <td className="footer-left" rowSpan={2}><div className="note-line">Note: {selectedInvoice.details?.note || "N/A"}</div></td>
+                        <td className="footer-note" colSpan={4} rowSpan={3}>Note: {selectedInvoice.details?.note || "N/A"}</td>
                         <td className="footer-label footer-pink">Without VAT</td>
                         <td className="footer-value footer-pink">{(selectedInvoice.subtotal || 0).toFixed(2)}</td>
                       </tr>
@@ -401,7 +399,6 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         <td className="footer-value footer-pink">{(selectedInvoice.vatTotal || 0).toFixed(2)}</td>
                       </tr>
                       <tr>
-                        <td className="footer-total-dhs" rowSpan={2}>Total Dhs. <strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
                         <td className="footer-label footer-pink">Discount</td>
                         <td className="footer-value footer-pink">
                           {selectedInvoice.discountType === "percentage"
@@ -411,10 +408,11 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         </td>
                       </tr>
                       <tr>
+                        <td className="footer-total-dhs" colSpan={4}>Total Dhs. <strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
                         <td className="footer-label footer-pink">G. total</td>
                         <td className="footer-value footer-pink"><strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
                       </tr>
-                    </tbody>
+                    </tfoot>
                   </table>
                   <div className="payment-row">
                     <span className="payment-desc-label">Payment Description</span>

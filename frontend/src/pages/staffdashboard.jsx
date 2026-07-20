@@ -665,11 +665,9 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                 </tr>
               ))}
             </tbody>
-          </table>
-          <table className="footer-table">
-            <tbody>
+            <tfoot>
               <tr>
-                <td className="footer-left" rowSpan={2}><div className="note-line">Note: {invoiceDetails.note}</div></td>
+                <td className="footer-note" colSpan={4} rowSpan={3}>Note: {invoiceDetails.note}</td>
                 <td className="footer-label footer-pink">Without VAT</td>
                 <td className="footer-value footer-pink">{subTotal.toFixed(2)}</td>
               </tr>
@@ -678,7 +676,6 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                 <td className="footer-value footer-pink">{totalVat.toFixed(2)}</td>
               </tr>
               <tr>
-                <td className="footer-total-dhs" rowSpan={2}>Total Dhs. <strong>{grandTotal.toFixed(2)}</strong></td>
                 <td className="footer-label footer-pink">Discount</td>
                 <td className="footer-value footer-pink">
                   {invoiceDetails.discountType === "percentage"
@@ -688,10 +685,11 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                 </td>
               </tr>
               <tr>
+                <td className="footer-total-dhs" colSpan={4}>Total Dhs. <strong>{grandTotal.toFixed(2)}</strong></td>
                 <td className="footer-label footer-pink">G. total</td>
                 <td className="footer-value footer-pink"><strong>{grandTotal.toFixed(2)}</strong></td>
               </tr>
-            </tbody>
+            </tfoot>
           </table>
           <div className="payment-row">
             <span className="payment-desc-label">Payment Description</span>
@@ -700,7 +698,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <span className="payment-opt">Card: <span className="checkbox-box">{invoiceDetails.paymentCard ? "✓" : ""}</span></span>
             <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{invoiceDetails.paymentBankTransfer ? "✓" : ""}</span></span>
           </div>
-          <div className="signature-row" style={{ marginTop: "40px" }}>
+          <div className="signature-row">
             <span>Customer Signature: ___________________________</span>
             <span>For Image Office Solutions</span>
           </div>

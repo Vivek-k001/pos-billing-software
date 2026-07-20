@@ -649,8 +649,8 @@
   position: absolute;
   left: 0;
   top: 0;
+  bottom: 0; /* Let it stretch to the container height on screen */
   width: 18mm;
-  height: 100%;
   min-height: 297mm;
   z-index: 2;
   overflow: hidden;
@@ -660,8 +660,20 @@
 .brand-strip-img {
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: cover; /* Cover prevents horrible text stretching on very long screen views */
   display: block;
+}
+
+@media print {
+  .brand-strip {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    height: 100vh !important; /* Exactly 1 printed page height */
+  }
+  .brand-strip-img {
+    object-fit: fill !important; /* Fill matches the original A4 shape exactly per page */
+  }
 }
 
 /* Invoice body shifted right so content is not under brand image */
@@ -686,12 +698,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 30mm;
+  min-width: 40mm; /* Increase this if you make the logo wider */
 }
 
 .inv-logo {
-  width: 28mm;
-  height: 28mm;
+  width: 38mm; /* Adjust this value to increase/decrease logo width */
+  height: 38mm; /* Adjust this value to increase/decrease logo height */
   object-fit: contain;
 }
 
@@ -875,11 +887,11 @@
 }
 
 .col-vat {
-  width: 18mm;
+  width: 22mm;
 }
 
 .col-total {
-  width: 22mm;
+  width: 25mm;
 }
 
 .text-left {
@@ -887,7 +899,6 @@
   padding-left: 2mm;
 }
 
-.items-table tbody td.col-no,
 .items-table tbody td.col-total {
   background-color: #fce4ec !important;
   -webkit-print-color-adjust: exact;
@@ -905,38 +916,30 @@
 }
 
 .footer-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 0;
+  display: none; /* replaced by tfoot */
 }
 
-.footer-left {
+.footer-note {
   border: 1px solid #aaa;
   padding: 2mm 3mm;
   font-size: 8.5pt;
   vertical-align: top;
-  width: 60%;
-}
-
-.note-line {
-  font-size: 8.5pt;
-  min-height: 8mm;
+  text-align: left !important;
 }
 
 .footer-label {
   border: 1px solid #aaa;
-  padding: 2mm 3mm;
+  padding: 1.5mm 3mm;
   font-size: 8.5pt;
-  width: 25%;
   font-weight: 600;
+  text-align: left !important;
 }
 
 .footer-value {
   border: 1px solid #aaa;
-  padding: 2mm 3mm;
+  padding: 1.5mm 3mm;
   font-size: 8.5pt;
-  width: 15%;
-  text-align: right;
+  text-align: right !important;
 }
 
 .footer-pink {
@@ -947,9 +950,10 @@
 
 .footer-total-dhs {
   border: 1px solid #aaa;
-  padding: 2mm 3mm;
+  padding: 1.5mm 3mm;
   font-size: 8.5pt;
   font-weight: 700;
+  text-align: left !important;
 }
 
 .payment-row {
@@ -986,7 +990,7 @@
 .signature-row {
   display: flex;
   justify-content: space-between;
-  margin-top: 4mm;
+  margin-top: 20mm; /* Adjust this value to increase or decrease space for the signature */
   font-size: 8.5pt;
   font-weight: 600;
 }
