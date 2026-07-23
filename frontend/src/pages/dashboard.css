@@ -486,7 +486,8 @@
   cursor: pointer;
 }
 
-.payment-check-group input[type="checkbox"] {
+.payment-check-group input[type="checkbox"],
+.payment-check-group input[type="radio"] {
   width: 16px;
   height: 16px;
   accent-color: #c00026;

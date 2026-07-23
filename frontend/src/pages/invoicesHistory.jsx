@@ -416,10 +416,10 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                   </table>
                   <div className="payment-row">
                     <span className="payment-desc-label">Payment Description</span>
-                    <span className="payment-opt">Cash: <span className="checkbox-box">{selectedInvoice.paymentMethod === "Cash" || selectedInvoice.paymentMethod === "Cash/Cheque" ? "✓" : ""}</span></span>
-                    <span className="payment-opt">Cheque: <span className="checkbox-box">{selectedInvoice.paymentMethod === "Cheque" || selectedInvoice.paymentMethod === "Cash/Cheque" ? "✓" : ""}</span></span>
-                    <span className="payment-opt">Card: <span className="checkbox-box">{selectedInvoice.paymentMethod === "Card" ? "✓" : ""}</span></span>
-                    <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{selectedInvoice.paymentMethod === "Bank Transfer" ? "✓" : ""}</span></span>
+                    <span className="payment-opt">Cash: <span className="checkbox-box">{(selectedInvoice.paymentMethod || "Cash").includes("Cash") ? "✓" : ""}</span></span>
+                    <span className="payment-opt">Cheque: <span className="checkbox-box">{selectedInvoice.paymentMethod?.includes("Cheque") ? "✓" : ""}</span></span>
+                    <span className="payment-opt">Card: <span className="checkbox-box">{selectedInvoice.paymentMethod?.includes("Card") ? "✓" : ""}</span></span>
+                    <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{selectedInvoice.paymentMethod?.includes("Bank Transfer") ? "✓" : ""}</span></span>
                   </div>
                   <div className="signature-row">
                     <span>Customer Signature: ___________________________</span>

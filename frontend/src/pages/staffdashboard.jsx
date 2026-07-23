@@ -12,7 +12,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
     brandName: "", model: "", totalCntr: "", contract: "",
     customerTrn: "", dnNo: "", dnDate: "", srNo: "", srDate: "",
     lpoNo: "", lpoDate: "", note: "",
-    paymentCash: false, paymentCheque: false, paymentCard: false, paymentBankTransfer: false,
+    paymentMethod: "Cash",
     discount: "", discountType: "flat"
   });
 
@@ -218,14 +218,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
     if (products.length > 1) setProducts(products.filter((p) => p.id !== id));
   };
 
-  const getPaymentMethod = () => {
-    const methods = [];
-    if (invoiceDetails.paymentCash) methods.push("Cash");
-    if (invoiceDetails.paymentCheque) methods.push("Cheque");
-    if (invoiceDetails.paymentCard) methods.push("Card");
-    if (invoiceDetails.paymentBankTransfer) methods.push("Bank Transfer");
-    return methods.join("/") || "Cash";
-  };
+  const getPaymentMethod = () => invoiceDetails.paymentMethod || "Cash";
 
   const resetForm = () => {
     setInvoiceDetails({
@@ -234,7 +227,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       brandName: "", model: "", totalCntr: "", contract: "",
       customerTrn: "", dnNo: "", dnDate: "", srNo: "", srDate: "",
       lpoNo: "", lpoDate: "", note: "",
-      paymentCash: false, paymentCheque: false, paymentCard: false, paymentBankTransfer: false,
+      paymentMethod: "Cash",
       discount: "", discountType: "flat"
     });
     setProducts([
@@ -552,10 +545,10 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
         <div className="card payment-actions-row">
           <div className="payment-check-group" style={{ display: "flex", flexWrap: "wrap", gap: "15px" }}>
             <span>Payment:</span>
-            <label><input type="checkbox" name="paymentCash" checked={invoiceDetails.paymentCash} onChange={handleInputChange} /> Cash</label>
-            <label><input type="checkbox" name="paymentCheque" checked={invoiceDetails.paymentCheque} onChange={handleInputChange} /> Cheque</label>
-            <label><input type="checkbox" name="paymentCard" checked={invoiceDetails.paymentCard} onChange={handleInputChange} /> Card</label>
-            <label><input type="checkbox" name="paymentBankTransfer" checked={invoiceDetails.paymentBankTransfer} onChange={handleInputChange} /> Bank Transfer</label>
+            <label><input type="radio" name="paymentMethod" value="Cash" checked={(invoiceDetails.paymentMethod || "Cash") === "Cash"} onChange={handleInputChange} /> Cash</label>
+            <label><input type="radio" name="paymentMethod" value="Cheque" checked={invoiceDetails.paymentMethod === "Cheque"} onChange={handleInputChange} /> Cheque</label>
+            <label><input type="radio" name="paymentMethod" value="Card" checked={invoiceDetails.paymentMethod === "Card"} onChange={handleInputChange} /> Card</label>
+            <label><input type="radio" name="paymentMethod" value="Bank Transfer" checked={invoiceDetails.paymentMethod === "Bank Transfer"} onChange={handleInputChange} /> Bank Transfer</label>
           </div>
           <div className="actions-group">
             <button className="btn-secondary" onClick={saveInvoice} disabled={isSaving}>
@@ -693,10 +686,10 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
           </table>
           <div className="payment-row">
             <span className="payment-desc-label">Payment Description</span>
-            <span className="payment-opt">Cash: <span className="checkbox-box">{invoiceDetails.paymentCash ? "✓" : ""}</span></span>
-            <span className="payment-opt">Cheque: <span className="checkbox-box">{invoiceDetails.paymentCheque ? "✓" : ""}</span></span>
-            <span className="payment-opt">Card: <span className="checkbox-box">{invoiceDetails.paymentCard ? "✓" : ""}</span></span>
-            <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{invoiceDetails.paymentBankTransfer ? "✓" : ""}</span></span>
+            <span className="payment-opt">Cash: <span className="checkbox-box">{(invoiceDetails.paymentMethod || "Cash") === "Cash" ? "✓" : ""}</span></span>
+            <span className="payment-opt">Cheque: <span className="checkbox-box">{invoiceDetails.paymentMethod === "Cheque" ? "✓" : ""}</span></span>
+            <span className="payment-opt">Card: <span className="checkbox-box">{invoiceDetails.paymentMethod === "Card" ? "✓" : ""}</span></span>
+            <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{invoiceDetails.paymentMethod === "Bank Transfer" ? "✓" : ""}</span></span>
           </div>
           <div className="signature-row">
             <span>Customer Signature: ___________________________</span>
