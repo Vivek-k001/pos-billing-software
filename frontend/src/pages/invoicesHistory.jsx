@@ -309,8 +309,8 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     </div>
                   </div>
                   <div className="inv-title-row">
-                    <span className="inv-title-arabic">فاتورة ضريبية</span>
                     <span className="inv-title-eng">TAX INVOICE</span>
+                    <span className="inv-title-arabic">فاتورة ضريبية</span>
                   </div>
                   <div className="trn-row">
                     <div className="trn-left">TRN: 100335760300003</div>    {/* edit akkanam */}
@@ -342,6 +342,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                       <tr><td className="info-cell" colSpan={3}>Contract: <strong>{selectedInvoice.details?.contract || "—"}</strong></td></tr>
                     </tbody>
                   </table>
+                  <hr className="black-separator" />
                   <table className="ref-table">
                     <tbody>
                       <tr>

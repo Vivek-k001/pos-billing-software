@@ -370,8 +370,11 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <input type="date" name="date" value={invoiceDetails.date} onChange={handleInputChange} />
           </div>
           <div className="form-group">
-            <label>Customer TRN</label>
-            <input name="customerTrn" value={invoiceDetails.customerTrn} onChange={handleInputChange} placeholder="Customer TRN" />
+            <label>
+              Customer TRN 
+              {invoiceDetails.customerTrn?.length === 15 && <span style={{ color: "#2a7d4f", fontSize: "11px", marginLeft: "6px" }}>(15/15 Max)</span>}
+            </label>
+            <input name="customerTrn" value={invoiceDetails.customerTrn} onChange={handleInputChange} maxLength={15} placeholder="Customer TRN (Max 15)" />
           </div>
           <div className="form-group span-3" style={{ position: "relative" }}>
             <label>Customer Name</label>
@@ -583,8 +586,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             </div>
           </div>
           <div className="inv-title-row">
-            <span className="inv-title-arabic">فاتورة ضريبية</span>
             <span className="inv-title-eng">TAX INVOICE</span>
+            <span className="inv-title-arabic">فاتورة ضريبية</span>
           </div>
           <div className="trn-row">
             <div className="trn-left">TRN: 100335760300003</div>
@@ -616,6 +619,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               <tr><td className="info-cell" colSpan={3}>Contract: <strong>{invoiceDetails.contract}</strong></td></tr>
             </tbody>
           </table>
+          <hr className="black-separator" />
           <table className="ref-table">
             <tbody>
               <tr>
