@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import "./login.css";
 
 const Login = ({ onLogin }) => {
@@ -8,7 +8,22 @@ const Login = ({ onLogin }) => {
   const [showPassword, setShowPassword]   = useState(false);
   const [isLoading, setIsLoading]         = useState(false);
   const [errorMsg, setErrorMsg]           = useState("");
+  const passwordInputRef                  = useRef(null);
 
+  const handleUsernameKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const val = username.trim().toLowerCase();
+      if (val === "admin" || val === "admin@pos.com") {
+        setErrorMsg("");
+        if (passwordInputRef.current) {
+          passwordInputRef.current.focus();
+        }
+      } else {
+        setErrorMsg("Please enter a correct username");
+      }
+    }
+  };
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -127,6 +142,7 @@ const Login = ({ onLogin }) => {
                   // placeholder={userRole === "admin" ? "Enter username" : "Enter 'staff'"}
                   placeholder="Enter username"
                   value={username} onChange={(e) => setUsername(e.target.value)}
+                  onKeyDown={handleUsernameKeyDown}
                   autoComplete="username" required />
               </div>
             </div>
@@ -135,6 +151,7 @@ const Login = ({ onLogin }) => {
               <label htmlFor="password">Password</label>
               <div className="input-wrapper">
                 <input id="password" type={showPassword ? "text" : "password"}
+                  ref={passwordInputRef}
                   placeholder="Enter your password"
                   value={password} onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password" required />
