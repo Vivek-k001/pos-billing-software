@@ -143,7 +143,7 @@ const Login = ({ onLogin }) => {
                   placeholder="Enter username"
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   onKeyDown={handleUsernameKeyDown}
-                  autoComplete="username" required />
+                  autoComplete="username" autoFocus required />
               </div>
             </div>
 

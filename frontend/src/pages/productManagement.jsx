@@ -22,6 +22,7 @@ const ProductManagement = () => {
     category: "",
     price: "",
     stock: "0",
+    maxStock: "0",
     vat: "5"
   });
 
@@ -112,9 +113,18 @@ const ProductManagement = () => {
     e.preventDefault();
     if (!api) return;
 
-    const { name, sku, category, price, stock, vat } = formData;
+    const { name, sku, category, price, stock, maxStock, vat } = formData;
     if (!name || !sku || !category || !price) {
       setError("All required fields must be filled");
+      return;
+    }
+
+    const parsedStock = parseInt(stock) || 0;
+    const parsedMax = parseInt(maxStock) || 0;
+    
+    // Only check if maxStock was explicitly set to a value > 0
+    if (parsedMax > 0 && parsedStock > parsedMax) {
+      setError("Current stock cannot exceed max stock capacity.");
       return;
     }
 
@@ -126,7 +136,8 @@ const ProductManagement = () => {
         sku,
         category,
         price: parseFloat(price),
-        stock: parseInt(stock) || 0,
+        stock: parsedStock,
+        maxStock: parsedMax || parsedStock,
         vat: parseFloat(vat)
       };
 
@@ -155,6 +166,7 @@ const ProductManagement = () => {
       category: product.category,
       price: product.price,
       stock: product.stock || 0,
+      maxStock: product.maxStock || product.stock || 0,
       vat: product.vat || "5"
     });
     setEditingId(product.id);
@@ -179,7 +191,7 @@ const ProductManagement = () => {
 
   // Reset form
   const resetForm = () => {
-    setFormData({ name: "", sku: "", category: "", price: "", stock: "0", vat: "5" });
+    setFormData({ name: "", sku: "", category: "", price: "", stock: "0", maxStock: "0", vat: "5" });
     setEditingId(null);
     setError("");
   };
@@ -191,28 +203,34 @@ const ProductManagement = () => {
   };
   
   // Render stock bar indicator
-  const renderStockBar = (stock) => {
+  const renderStockBar = (stock, maxStock) => {
     const s = stock || 0;
+    const m = maxStock && maxStock > 0 ? maxStock : (s > 10 ? s : 10); // default to 10 if not set or just for visual
     
     let colorClass = "stock-bar-green";
     let statusId = "In Stock";
-    let percentage = 100; // Visually full if it is In Stock
+    let percentage = Math.min((s / m) * 100, 100);
     
     if (s === 0) {
       colorClass = "stock-bar-red";
       percentage = 5; // tiny blip
       statusId = "Out of Stock";
-    } else if (s < 10) {
-      colorClass = "stock-bar-yellow";
-      // Scale visual width proportionally for low stock (e.g. 1 = 10%, 9 = 90%)
-      percentage = Math.max((s / 10) * 100, 10);
-      statusId = "Low Stock";
+    } else {
+      // If maxStock is set, use 75% threshold (as requested, e.g., 7/10 is yellow). Otherwise, use absolute < 10 fallback.
+      const isLowStock = maxStock && maxStock > 0 ? (s <= maxStock * 0.75) : (s < 10);
+      if (isLowStock) {
+        colorClass = "stock-bar-yellow";
+        statusId = "Low Stock";
+      }
     }
+
+    // Display string: e.g. "9/10" if maxStock is set, else just "9"
+    const displayText = maxStock && maxStock > 0 ? `${s}/${maxStock}` : `${s}`;
 
     return (
       <div className="stock-indicator-wrapper">
         <div className="stock-count-text">
-          <span className="current-stock">{s}</span>
+          <span className="current-stock">{displayText}</span>
           <span className="stock-status-label">{statusId}</span>
         </div>
         <div className="stock-bar-bg">
@@ -330,7 +348,7 @@ const ProductManagement = () => {
                       <td>{product.category}</td>
                       <td style={{ fontWeight: 500 }}>{parseFloat(product.price).toFixed(2)}</td>
                       <td>
-                        {renderStockBar(product.stock)}
+                        {renderStockBar(product.stock, product.maxStock)}
                       </td>
                       <td style={{ color: "#777", fontSize: "13px" }}>{timeAgo(product.updatedAt)}</td>
                       <td>{product.vat || 5}%</td>
@@ -369,6 +387,13 @@ const ProductManagement = () => {
                 <X size={20} />
               </button>
             </div>
+
+            {error && (
+              <div className="error-banner animate-fade-in" style={{ margin: "20px 20px 0 20px" }}>
+                <span>{error}</span>
+                <button type="button" onClick={() => setError("")}><X size={16} /></button>
+              </div>
+            )}
 
             <form onSubmit={handleSave} className="modal-form">
               <div className="form-group">
@@ -427,7 +452,24 @@ const ProductManagement = () => {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="stock">Stock Quantity</label>
+                  <label htmlFor="vat">VAT (%)</label>
+                  <input
+                    id="vat"
+                    type="number"
+                    name="vat"
+                    placeholder="5"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={formData.vat}
+                    onChange={handleInputChange}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="stock">Current Stock</label>
                   <input
                     id="stock"
                     type="number"
@@ -439,20 +481,17 @@ const ProductManagement = () => {
                     onChange={handleInputChange}
                   />
                 </div>
-              </div>
 
-              <div className="form-row">
-                <div className="form-group" style={{ gridColumn: "1" }}>
-                  <label htmlFor="vat">VAT (%)</label>
+                <div className="form-group">
+                  <label htmlFor="maxStock">Max Stock Capacity</label>
                   <input
-                    id="vat"
+                    id="maxStock"
                     type="number"
-                    name="vat"
-                    placeholder="5"
-                    step="0.1"
+                    name="maxStock"
+                    placeholder="0"
+                    step="1"
                     min="0"
-                    max="100"
-                    value={formData.vat}
+                    value={formData.maxStock}
                     onChange={handleInputChange}
                   />
                 </div>

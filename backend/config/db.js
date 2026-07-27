@@ -89,6 +89,7 @@ const initSchema = () => {
       sku TEXT DEFAULT '',
       price REAL NOT NULL,
       stock INTEGER DEFAULT 0,
+      maxStock INTEGER DEFAULT 0,
       category TEXT DEFAULT 'General',
       vat REAL DEFAULT 5,
       serialNumber TEXT DEFAULT '',
@@ -98,6 +99,14 @@ const initSchema = () => {
       updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
+
+  // Add maxStock column if it doesn't exist yet (migration for existing DBs)
+  try {
+    db.prepare("ALTER TABLE products ADD COLUMN maxStock INTEGER DEFAULT 0").run();
+    console.log("[DB] Added maxStock column to products");
+  } catch (_) {
+    // Column already exists — ignore
+  }
 
   // 3. Customers Table
   db.prepare(`

@@ -21,7 +21,8 @@ exports.createProduct = async (req, res) => {
       vatApplicable = true,
       category = "General",
       serialNumber = "",
-      warrantyMonths = 0
+      warrantyMonths = 0,
+      maxStock
     } = req.body;
 
     if (!name || price == null) {
@@ -32,14 +33,21 @@ exports.createProduct = async (req, res) => {
       return res.status(400).json({ message: "Invalid price, stock, or warranty" });
     }
 
+    const finalMaxStock = maxStock !== undefined ? Number(maxStock) : Number(stock);
+
+    if (finalMaxStock > 0 && Number(stock) > finalMaxStock) {
+      return res.status(400).json({ message: "Current stock cannot exceed max stock capacity" });
+    }
+
     const info = db.prepare(`
-      INSERT INTO products (name, sku, price, stock, vat, vatApplicable, category, serialNumber, warrantyMonths)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO products (name, sku, price, stock, maxStock, vat, vatApplicable, category, serialNumber, warrantyMonths)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       name,
       sku,
       Number(price),
       Number(stock),
+      finalMaxStock,
       Number(vat),
       vatApplicable ? 1 : 0,
       category,
@@ -96,6 +104,10 @@ exports.updateProduct = async (req, res) => {
       return res.status(400).json({ message: "Invalid stock" });
     }
 
+    if (req.body.maxStock != null && Number(req.body.maxStock) < 0) {
+      return res.status(400).json({ message: "Invalid max stock" });
+    }
+
     if (req.body.warrantyMonths != null && Number(req.body.warrantyMonths) < 0) {
       return res.status(400).json({ message: "Invalid warranty period" });
     }
@@ -104,6 +116,12 @@ exports.updateProduct = async (req, res) => {
     const sku = req.body.sku !== undefined ? req.body.sku : existing.sku;
     const price = req.body.price !== undefined ? Number(req.body.price) : existing.price;
     const stock = req.body.stock !== undefined ? Number(req.body.stock) : existing.stock;
+    const maxStock = req.body.maxStock !== undefined ? Number(req.body.maxStock) : existing.maxStock;
+
+    if (maxStock > 0 && stock > maxStock) {
+      return res.status(400).json({ message: "Current stock cannot exceed max stock capacity" });
+    }
+
     const vat = req.body.vat !== undefined ? Number(req.body.vat) : existing.vat;
     const vatApplicable = req.body.vatApplicable !== undefined ? (req.body.vatApplicable ? 1 : 0) : existing.vatApplicable;
     const category = req.body.category !== undefined ? req.body.category : existing.category;
@@ -112,9 +130,9 @@ exports.updateProduct = async (req, res) => {
 
     db.prepare(`
       UPDATE products
-      SET name = ?, sku = ?, price = ?, stock = ?, vat = ?, vatApplicable = ?, category = ?, serialNumber = ?, warrantyMonths = ?, updatedAt = CURRENT_TIMESTAMP
+      SET name = ?, sku = ?, price = ?, stock = ?, maxStock = ?, vat = ?, vatApplicable = ?, category = ?, serialNumber = ?, warrantyMonths = ?, updatedAt = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(name, sku, price, stock, vat, vatApplicable, category, serialNumber, warrantyMonths, req.params.id);
+    `).run(name, sku, price, stock, maxStock, vat, vatApplicable, category, serialNumber, warrantyMonths, req.params.id);
 
     const updated = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
     res.json(formatProduct(updated));
