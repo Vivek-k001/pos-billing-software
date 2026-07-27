@@ -15,6 +15,7 @@ const ProductManagement = () => {
   const [editingId, setEditingId] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -82,6 +83,28 @@ const ProductManagement = () => {
       (p.sku && p.sku.toLowerCase().includes(lowerSearch))
     );
   }, [products, searchTerm]);
+
+  // Unique Categories for suggestions
+  const uniqueCategories = useMemo(() => {
+    const categories = new Set();
+    products.forEach(p => {
+      if (p.category) {
+        categories.add(p.category);
+      }
+    });
+    return Array.from(categories).sort();
+  }, [products]);
+
+  const categorySuggestions = useMemo(() => {
+    const query = formData.category.trim().toLowerCase();
+    if (!query) return uniqueCategories;
+    return uniqueCategories.filter((c) => c.toLowerCase().includes(query));
+  }, [uniqueCategories, formData.category]);
+
+  const selectCategory = (categoryName) => {
+    setFormData((prev) => ({ ...prev, category: categoryName }));
+    setShowCategorySuggestions(false);
+  };
 
   // Load products
   const loadProducts = async () => {
@@ -422,7 +445,7 @@ const ProductManagement = () => {
                 />
               </div>
 
-              <div className="form-group">
+              <div className="form-group" style={{ position: "relative" }}>
                 <label htmlFor="category">Category *</label>
                 <input
                   id="category"
@@ -431,8 +454,20 @@ const ProductManagement = () => {
                   placeholder="e.g., Electronics"
                   value={formData.category}
                   onChange={handleInputChange}
+                  onFocus={() => setShowCategorySuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowCategorySuggestions(false), 200)}
+                  autoComplete="off"
                   required
                 />
+                {showCategorySuggestions && categorySuggestions.length > 0 && (
+                  <ul className="suggestions-dropdown" style={{ position: "absolute", zIndex: 10, width: "100%", background: "#fff", border: "1px solid #ccc", top: "100%", left: 0, marginTop: "4px", borderRadius: "6px", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", listStyle: "none", padding: 0, maxHeight: "200px", overflowY: "auto" }}>
+                    {categorySuggestions.map((cat, idx) => (
+                      <li key={idx} onMouseDown={() => selectCategory(cat)} style={{ padding: "10px 12px", cursor: "pointer", borderBottom: idx < categorySuggestions.length - 1 ? "1px solid #eee" : "none", color: "#333", fontSize: "14px" }} className="suggestion-item">
+                        {cat}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="form-row">

@@ -610,7 +610,7 @@
   .modal-header,
   .modal-footer-actions,
   .sidebar,
-  .page-main > *:not(.printable-invoice) {
+  .page-main>*:not(.printable-invoice) {
     display: none !important;
   }
 
@@ -650,7 +650,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  bottom: 0; /* Let it stretch to the container height on screen */
+  bottom: 0;
+  /* Let it stretch to the container height on screen */
   width: 18mm;
   min-height: 297mm;
   z-index: 2;
@@ -661,7 +662,8 @@
 .brand-strip-img {
   width: 100%;
   height: 100%;
-  object-fit: cover; /* Cover prevents horrible text stretching on very long screen views */
+  object-fit: cover;
+  /* Cover prevents horrible text stretching on very long screen views */
   display: block;
 }
 
@@ -670,10 +672,13 @@
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-    height: 100vh !important; /* Exactly 1 printed page height */
+    height: 100vh !important;
+    /* Exactly 1 printed page height */
   }
+
   .brand-strip-img {
-    object-fit: fill !important; /* Fill matches the original A4 shape exactly per page */
+    object-fit: fill !important;
+    /* Fill matches the original A4 shape exactly per page */
   }
 }
 
@@ -705,12 +710,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 40mm; /* Increase this if you make the logo wider */
+  min-width: 40mm;
+  /* Increase this if you make the logo wider */
 }
 
 .inv-logo {
-  width: 38mm; /* Adjust this value to increase/decrease logo width */
-  height: 38mm; /* Adjust this value to increase/decrease logo height */
+  width: 38mm;
+  /* Adjust this value to increase/decrease logo width */
+  height: 38mm;
+  /* Adjust this value to increase/decrease logo height */
   object-fit: contain;
 }
 
@@ -927,7 +935,8 @@
 }
 
 .footer-table {
-  display: none; /* replaced by tfoot */
+  display: none;
+  /* replaced by tfoot */
 }
 
 .footer-note {
@@ -1001,7 +1010,8 @@
 .signature-row {
   display: flex;
   justify-content: space-between;
-  margin-top: 25mm; /* Adjusted down to give more space at the bottom */
+  margin-top: 25mm;
+  /* Adjusted down to give more space at the bottom */
   font-size: 8.5pt;
   font-weight: 600;
 }
