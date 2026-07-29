@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import "./login.css";
 
 const Login = ({ onLogin }) => {
@@ -9,6 +9,22 @@ const Login = ({ onLogin }) => {
   const [isLoading, setIsLoading]         = useState(false);
   const [errorMsg, setErrorMsg]           = useState("");
   const passwordInputRef                  = useRef(null);
+  const [greeting, setGreeting]           = useState("");
+  const [dateInfo, setDateInfo]           = useState({ dayStr: "", monthStr: "", dateNum: "" });
+
+  useEffect(() => {
+    const now = new Date();
+    const hour = now.getHours();
+    if (hour < 12) setGreeting("Good Morning!");
+    else if (hour < 17) setGreeting("Good Afternoon!");
+    else if (hour < 21) setGreeting("Good Evening!");
+    else setGreeting("Good Night!");
+
+    const dayStr = now.toLocaleDateString("en-US", { weekday: "short" });
+    const monthStr = now.toLocaleDateString("en-US", { month: "short" });
+    const dateNum = now.getDate();
+    setDateInfo({ dayStr, monthStr, dateNum });
+  }, []);
 
   const handleUsernameKeyDown = (e) => {
     if (e.key === "Enter") {
@@ -55,6 +71,17 @@ const Login = ({ onLogin }) => {
         <div className="left-bg-decor" />
         <div className="left-bg-decor2" />
         <div className="left-bg-decor3" />
+
+        <div className="top-left-widgets">
+          <div className="calendar-widget">
+            <div className="cal-header">
+              <span className="cal-day">{dateInfo.dayStr}</span>
+              <span className="cal-month">{dateInfo.monthStr}</span>
+            </div>
+            <div className="cal-date">{dateInfo.dateNum}</div>
+          </div>
+          <div className="time-greeting">{greeting}</div>
+        </div>
 
         <div className="branding">
           <div className="logo-ring">
