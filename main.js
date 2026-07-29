@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const path = require("path");
 const http = require("http");
 
@@ -96,6 +96,17 @@ function createWindow() {
 ipcMain.handle("shell:openPath", async (_event, filePath) => {
   const error = await shell.openPath(filePath);
   return error; // empty string = success
+});
+
+ipcMain.handle("dialog:selectFolder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory']
+  });
+  if (result.canceled) {
+    return null;
+  } else {
+    return result.filePaths[0];
+  }
 });
 
 app.on("ready", createWindow);

@@ -107,6 +107,20 @@ const BackupStatusWidget = ({ api }) => {
     loadStatus();
   }, [api]);
 
+  const handleSelectFolder = async () => {
+    if (window.electronAPI && window.electronAPI.selectFolder) {
+      const folderPath = await window.electronAPI.selectFolder();
+      if (folderPath) {
+        if (!folderPath.toLowerCase().includes("onedrive")) {
+          alert("Warning: The selected folder path doesn't contain 'OneDrive'. Please make sure it's the correct folder.");
+        }
+        setOnedrivePath(folderPath);
+      }
+    } else {
+      alert("Folder selection is only available in the desktop app.");
+    }
+  };
+
   const handleSaveConfig = async () => {
     if (!api) return;
     setSaveState("saving");
@@ -221,13 +235,25 @@ const BackupStatusWidget = ({ api }) => {
           <p style={{ fontSize: "11px", color: "#666", margin: 0 }}>
             Enter the local path to your OneDrive folder (e.g., C:\Users\User\OneDrive\POS Backups)
           </p>
-          <input
-            type="text"
-            value={onedrivePath}
-            onChange={(e) => setOnedrivePath(e.target.value)}
-            style={{ padding: "6px", fontSize: "12px", borderRadius: "4px", border: "1px solid #ccc" }}
-            placeholder="C:\..."
-          />
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <input
+              type="text"
+              value={onedrivePath}
+              onChange={(e) => setOnedrivePath(e.target.value)}
+              style={{ flex: 1, padding: "6px", fontSize: "12px", borderRadius: "4px", border: "1px solid #ccc" }}
+              placeholder="C:\..."
+            />
+            <button
+              onClick={handleSelectFolder}
+              style={{
+                background: "#f0f0f0", border: "1px solid #ccc", borderRadius: "4px",
+                cursor: "pointer", padding: "4px 8px", fontSize: "14px", display: "flex", alignItems: "center", justifyContent: "center"
+              }}
+              title="Select Folder"
+            >
+              📁
+            </button>
+          </div>
           <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
             <button
               onClick={() => setShowConfig(false)}

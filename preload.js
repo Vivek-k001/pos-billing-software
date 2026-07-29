@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld("electronAPI", {
    * @returns {Promise<string>} Empty string on success, error message on failure.
    */
   openPdf: (filePath) => ipcRenderer.invoke("shell:openPath", filePath),
+  selectFolder: () => ipcRenderer.invoke("dialog:selectFolder"),
 });
