@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { FileText, BarChart2, BarChart3, LayoutDashboard, LogOut, Menu, X, Package, History } from "lucide-react";
 import "./sidebar.css";
@@ -10,6 +10,29 @@ const Sidebar = () => {
   const username  = localStorage.getItem("username") || "User";
   const isOwner   = role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [time, setTime] = useState(new Date());
+  const [is24Hour, setIs24Hour] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatTime = (date) => {
+    let hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    const seconds = date.getSeconds().toString().padStart(2, '0');
+    
+    if (!is24Hour) {
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12 || 12;
+      hours = hours.toString().padStart(2, '0');
+      return `${hours}:${minutes}:${seconds} ${ampm}`;
+    }
+    
+    hours = hours.toString().padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  };
 
   const handleLogout = () => {
     // Rely on clearSession inside App.jsx via pos-session-cleared event, or just clear right here.
@@ -105,6 +128,15 @@ const Sidebar = () => {
             <span>Logout</span>
           </button>
         </nav>
+
+        {/* Digital Clock */}
+        <div 
+          className="sb-clock" 
+          onDoubleClick={() => setIs24Hour(!is24Hour)}
+          title="Double tap to toggle 12/24 hour format"
+        >
+          {formatTime(time)}
+        </div>
 
       </div>
     </>

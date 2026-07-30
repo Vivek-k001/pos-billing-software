@@ -2,6 +2,7 @@
    SIDEBAR — Desktop fixed + Mobile drawer
    ============================================= */
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Dosis:wght@700;800&display=swap');
 
 /* ── Mobile top bar (hidden on desktop) ── */
 .mobile-topbar {
@@ -76,6 +77,28 @@
   height: 1px;
   background: #f0dfe4;
   margin: 6px 0;
+}
+
+/* Digital Clock */
+.sb-clock {
+  align-self: center;  /* Shrinks the container to wrap the text */
+  margin-top: 10px;
+  background: #fce4ec; /* Pink squircle */
+  color: #c00026;      /* Red font text */
+  font-family: 'Dosis', ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', sans-serif;
+  font-weight: 800;
+  font-size: 20px;     /* Increased slightly because Dosis is a bit narrower */
+  text-align: center;
+  padding: 8px 14px;   /* Added horizontal padding for squircle shape */
+  border-radius: 12px; /* Adjusted squircle appearance */
+  cursor: pointer;
+  user-select: none;
+  letter-spacing: 2px;
+  transition: transform 0.1s;
+}
+
+.sb-clock:active {
+  transform: scale(0.96);
 }
 
 /* Overlay */
