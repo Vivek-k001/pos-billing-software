@@ -23,6 +23,7 @@
 
 const fs   = require("fs");
 const path = require("path");
+const os   = require("os");
 const XLSX = require("xlsx");
 
 // ─── 1. Resolve the local base directory ─────────────────────────────────────
@@ -133,7 +134,7 @@ function appendInvoiceRow(invoiceData) {
     customerName  || "",
     phoneNumber   || "",
     Number(qty)   || 0,
-    Number(grandTotal).toFixed(2),
+    Number(Number(grandTotal).toFixed(2)),
   ];
 
   const fileName  = getYearlyFileName(date);
@@ -169,6 +170,20 @@ function appendInvoiceRow(invoiceData) {
     } catch (odErr) {
       console.error("[ExcelBackup] OneDrive write failed (local copy still saved):", odErr.message);
     }
+  }
+
+  // ── Write to permanent external Documents folder (Fail-safe 3rd copy) ──
+  try {
+    const externalDocsDir = path.join(os.homedir(), "Documents", "POS Backup");
+    ensureDir(externalDocsDir);
+    const extPath = path.join(externalDocsDir, fileName);
+    const extWb = loadOrCreateWorkbook(extPath);
+    const extWs = ensureMonthSheet(extWb, sheetName);
+    XLSX.utils.sheet_add_aoa(extWs, [newRow], { origin: -1 });
+    XLSX.writeFile(extWb, extPath);
+    console.log(`[ExcelBackup] Row appended (External Docs) → ${extPath}`);
+  } catch (extErr) {
+    console.error("[ExcelBackup] External Documents write failed:", extErr.message);
   }
 }
 
