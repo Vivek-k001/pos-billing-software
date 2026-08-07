@@ -72,6 +72,9 @@ function createWindow() {
 
   // Hide the default electron menu bar for a cleaner desktop UI
   mainWindow.setMenuBarVisibility(false);
+  
+  // Maximize the window on startup
+  mainWindow.maximize();
 
   const serverUrl = `http://localhost:${PORT}`;
   console.log(`Polling server at ${serverUrl}/api/health...`);

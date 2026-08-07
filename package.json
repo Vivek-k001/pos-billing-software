@@ -31,6 +31,7 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "backend/**/*",
       "frontend/dist/**/*",
       "frontend/public/logo1.ico",

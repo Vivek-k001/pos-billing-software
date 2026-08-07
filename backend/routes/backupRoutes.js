@@ -8,11 +8,6 @@ const {
   updateSettings,
   exportLocalBackup,
   restoreLocalBackup,
-  getGoogleAuthUrl,
-  googleCallback,
-  exportGoogleBackup,
-  getGoogleBackupFiles,
-  restoreGoogleBackup,
   getExcelBackupStatus
 } = require("../controllers/backupController");
 
@@ -36,13 +31,6 @@ router.put("/settings", auth, requireRole("admin"), updateSettings);
 // ── Local Backup Routes ──
 router.get("/local/export", auth, requireRole("admin"), exportLocalBackup);
 router.post("/local/restore", auth, requireRole("admin"), upload.single("file"), restoreLocalBackup);
-
-// ── Google Drive Cloud Backup Routes ──
-router.get("/gdrive/auth-url", auth, requireRole("admin"), getGoogleAuthUrl);
-router.get("/gdrive/callback", googleCallback); // Exclude auth middleware for google callback redirect
-router.post("/gdrive/export", auth, requireRole("admin"), exportGoogleBackup);
-router.get("/gdrive/files", auth, requireRole("admin"), getGoogleBackupFiles);
-router.post("/gdrive/restore", auth, requireRole("admin"), restoreGoogleBackup);
 
 // ── OneDrive / Excel Backup Status ──
 router.get("/excel-status", auth, requireRole("admin"), getExcelBackupStatus);
