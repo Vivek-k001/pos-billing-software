@@ -107,9 +107,7 @@ const Sidebar = () => {
         {/* <div className={`sb-role-badge ${isOwner ? "admin" : "staff"}`}>
           {isOwner ? "👑 Admin" : "👤 Staff"} — {username}
         </div> */}
-        <div className="sb-role-badge admin">
-          Admin owner
-        </div>
+
 
         <nav className="sb-nav">
           {navItems.map((item) => (

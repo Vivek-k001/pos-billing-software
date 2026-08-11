@@ -444,7 +444,7 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
               <h2 className="page-title">Analytics Dashboard</h2>
               <p className="page-subtitle">{todayLabel}</p>
             </div>
-            <div className="da-badge">Admin View</div>
+
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }}>
             <BackupStatusWidget api={api} />

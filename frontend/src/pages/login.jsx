@@ -98,7 +98,7 @@ const Login = ({ onLogin }) => {
           </div>
         </div>
 
-        <p className="left-footer">© 2025 POS Billing. All rights reserved.</p>
+        <p className="left-footer">© {new Date().getFullYear()} Image Office Solutions. All rights reserved.</p>
       </div>
 
       {/* ── RIGHT — Login Form ── */}
@@ -106,15 +106,11 @@ const Login = ({ onLogin }) => {
         <div className="login-card">
 
           <div className="card-header">
-            <div className="header-icon">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-                <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-                <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-              </svg>
+            <div className="header-logo-wrap">
+              <img src="/logo.png" alt="Image Office Solutions" className="header-logo-img" />
             </div>
-            <h2 className="card-title">TAX INVOICE</h2>
-            <p className="card-sub">Sign in to your account</p>
+            <h2 className="card-title">Welcome Back</h2>
+            <p className="card-sub">Sign in to your POS account</p>
           </div>
 
           {/* Role Selector Tabs */}
@@ -222,7 +218,7 @@ const Login = ({ onLogin }) => {
           </form>
 
           <p className="card-footer">
-            Secure login powered by <strong>POS Billing</strong>
+            Secure login powered by <strong>Image Office Solutions</strong>
           </p>
         </div>
       </div>

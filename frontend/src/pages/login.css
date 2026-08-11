@@ -28,6 +28,8 @@
   overflow: hidden;
   padding: 48px 32px;
   min-height: 100vh;
+  border-radius: 0 40px 40px 0;
+  box-shadow: 8px 0 40px rgba(192, 0, 38, 0.10);
 }
 
 .left-bg-decor {
@@ -57,13 +59,13 @@
   background: rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 12px;
-  padding: 10px 14px;
+  border-radius: 16px;
+  padding: 14px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 75px;
+  min-width: 90px;
   box-shadow: 0 4px 16px rgba(192, 0, 38, 0.15);
 }
 
@@ -71,7 +73,7 @@
   display: flex;
   gap: 6px;
   font-family: 'DM Sans', sans-serif;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   text-transform: capitalize;
 }
@@ -81,11 +83,11 @@
 
 .cal-date {
   font-family: 'DM Sans', sans-serif;
-  font-size: 42px;
+  font-size: 52px;
   font-weight: 700;
   color: #fff;
   line-height: 1;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .time-greeting {
@@ -181,21 +183,42 @@
 
 .card-header { text-align: center; margin-bottom: 24px; }
 
-.header-icon {
-  width: 52px; height: 52px;
-  background: linear-gradient(135deg,#fce9ee,#f5c6d5);
-  border-radius: 14px;
-  display: flex; align-items: center; justify-content: center;
-  margin: 0 auto 14px; color: #c00026;
+/* ── CARD HEADER LOGO ── */
+.header-logo-wrap {
+  width: 100px;
+  height: 100px;
+  border-radius: 20px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  box-shadow: 0 4px 20px rgba(192, 0, 38, 0.12), 0 1px 4px rgba(0,0,0,0.06);
+  overflow: hidden;
+  border: 1.5px solid rgba(237,185,199,0.4);
+  animation: slideInLeft 0.8s cubic-bezier(0.22,1,0.36,1) both;
 }
-.header-icon svg { width: 26px; height: 26px; }
+
+.header-logo-img {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
 
 .card-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 26px; font-weight: 700; color: #c00026;
-  letter-spacing: 1.5px; margin-bottom: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  color: #1a1a2e;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
 }
-.card-sub { font-size: 13px; color: #999; font-weight: 400; }
+
+.card-title span.pos-highlight {
+  color: #c00026;
+}
+
+.card-sub { font-size: 13px; color: #aaa; font-weight: 400; letter-spacing: 0.2px; }
 
 /* ── ROLE TABS ── */
 .role-tabs {
@@ -385,6 +408,8 @@
     min-height: auto;
     padding: 44px 24px 36px;
     flex: none;
+    border-radius: 0 0 36px 36px;
+    box-shadow: 0 8px 32px rgba(192, 0, 38, 0.10);
   }
 
   .logo-ring  { width: 150px; height: 150px; margin-bottom: 20px; }
