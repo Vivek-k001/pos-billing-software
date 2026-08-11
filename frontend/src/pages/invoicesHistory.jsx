@@ -8,7 +8,7 @@ const EMPTY_ROWS = 13;
 
 const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
   const userRole = localStorage.getItem("userRole");
-  const isOwner = userRole === "owner";
+  const isOwner = userRole === "admin";
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -18,6 +18,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [message, setMessage] = useState("");
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [confirmVoidId, setConfirmVoidId] = useState(null);
 
 
 
@@ -48,17 +49,19 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
     });
   }, [invoices, searchTerm, statusFilter, startDate, endDate]);
 
-  const handleVoid = async (id) => {
-    if (!window.confirm("Are you sure you want to VOID this invoice? This action is permanent and will restore product stock levels.")) {
-      return;
-    }
-
+  const executeVoid = async (id) => {
     setIsActionLoading(true);
     setMessage("");
     try {
       await api.voidInvoice(id);
-      setMessage("Invoice voided successfully!");
-      // If the voided invoice is currently opened in print modal, update its status in selectedInvoice state
+      
+      const voidedInv = invoices.find(i => i.id === id);
+      const invNum = voidedInv?.invoiceNumber || `#${id}`;
+      const custName = voidedInv?.customer?.name && voidedInv.customer.name !== "Cash Customer" 
+        ? ` for ${voidedInv.customer.name}` 
+        : "";
+        
+      setMessage(`Invoice ${invNum}${custName} was successfully voided.`);
       if (selectedInvoice && selectedInvoice.id === id) {
         setSelectedInvoice((prev) => ({ ...prev, status: "Voided" }));
       }
@@ -67,6 +70,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
       setMessage(err.message || "Failed to void invoice.");
     } finally {
       setIsActionLoading(false);
+      setConfirmVoidId(null);
     }
   };
 
@@ -98,8 +102,8 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
 
         {message && !selectedInvoice && (
           <div style={{
-            background: message.includes("success") ? "#e6f6ec" : "#fdf0f2",
-            color: message.includes("success") ? "#2a7d4f" : "#c00026",
+            background: message.includes("success") ? "#c3e6cb" : "#fdf0f2",
+            color: message.includes("success") ? "#155724" : "#c00026",
             padding: "12px 16px",
             borderRadius: "8px",
             fontWeight: "600",
@@ -219,7 +223,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         {isOwner && invoice.status !== "Voided" && (
                           <button
                             className="btn-void"
-                            onClick={() => handleVoid(invoice.id)}
+                            onClick={() => setConfirmVoidId(invoice.id)}
                             title="Void Invoice"
                           >
                             <ShieldAlert size={13} /> Void
@@ -261,7 +265,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                   fontWeight: 600,
                   marginBottom: "15px",
                   padding: "8px 12px",
-                  background: message.includes("success") ? "#e6f6ec" : "#fdf0f2",
+                  background: message.includes("success") ? "#c3e6cb" : "#fdf0f2",
                   borderRadius: "6px"
                 }}>
                   {message}
@@ -434,7 +438,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
               {isOwner && selectedInvoice.status !== "Voided" && (
                 <button
                   className="btn-void"
-                  onClick={() => handleVoid(selectedInvoice.id)}
+                  onClick={() => setConfirmVoidId(selectedInvoice.id)}
                   disabled={isActionLoading}
                   style={{ marginRight: "auto" }}
                 >
@@ -451,6 +455,40 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
           </div>
         </div>
       )}
+      {/* ── CUSTOM CONFIRM DIALOG ── */}
+      {confirmVoidId && (
+        <div className="modal-overlay" style={{ zIndex: 9999, alignItems: "center" }}>
+          <div className="modal-content-wrapper" style={{ padding: "30px", maxWidth: "420px", textAlign: "center" }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "16px" }}>
+              <ShieldAlert size={48} color="#c00026" />
+            </div>
+            <h3 style={{ margin: "0 0 12px", color: "#1a1a2e", fontSize: "20px" }}>Void Invoice?</h3>
+            <p style={{ margin: "0 0 24px", color: "#666", lineHeight: "1.5" }}>
+              Are you sure you want to <strong>VOID</strong> this invoice? <br/>
+              This action is permanent and will instantly restore the stock quantities of these items.
+            </p>
+            <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
+              <button 
+                className="btn-secondary" 
+                onClick={() => setConfirmVoidId(null)}
+                disabled={isActionLoading}
+                style={{ flex: 1, padding: "10px" }}
+              >
+                Cancel
+              </button>
+              <button 
+                className="btn-void" 
+                onClick={() => executeVoid(confirmVoidId)}
+                disabled={isActionLoading}
+                style={{ flex: 1, padding: "10px" }}
+              >
+                {isActionLoading ? "Voiding..." : "Yes, Void It"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
