@@ -66,8 +66,27 @@ exports.createProduct = async (req, res) => {
 // GET ALL PRODUCTS
 exports.getProducts = async (req, res) => {
   try {
-    const products = db.prepare("SELECT * FROM products ORDER BY createdAt DESC").all();
-    res.json(products.map(formatProduct));
+    const { limit, page } = req.query;
+
+    if (!limit || !page) {
+      // Backward compatibility: return all as an array if no pagination requested
+      const products = db.prepare("SELECT * FROM products ORDER BY createdAt DESC").all();
+      return res.json(products.map(formatProduct));
+    }
+
+    const limitNum = parseInt(limit, 10) || 50;
+    const pageNum = parseInt(page, 10) || 1;
+    const offset = (pageNum - 1) * limitNum;
+
+    const products = db.prepare("SELECT * FROM products ORDER BY createdAt DESC LIMIT ? OFFSET ?").all(limitNum, offset);
+    const totalCountRow = db.prepare("SELECT count(*) as count FROM products").get();
+
+    res.json({
+      data: products.map(formatProduct),
+      total: totalCountRow.count,
+      page: pageNum,
+      limit: limitNum
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

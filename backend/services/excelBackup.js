@@ -76,6 +76,35 @@ function getSheetName(dateRef) {
   return `${MONTH_NAMES[d.getMonth()]}-${d.getFullYear()}`;
 }
 
+function atomicWriteXLSX(wb, finalPath) {
+  const tempPath = finalPath + ".tmp";
+  XLSX.writeFile(wb, tempPath, { bookType: "xlsx" });
+  try {
+    fs.renameSync(tempPath, finalPath);
+  } catch (err) {
+    // If OneDrive briefly locked the file, attempt to force overwrite
+    try {
+      fs.copyFileSync(tempPath, finalPath);
+    } finally {
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    }
+  }
+}
+
+function atomicWriteText(content, finalPath) {
+  const tempPath = finalPath + ".tmp";
+  fs.writeFileSync(tempPath, content, "utf8");
+  try {
+    fs.renameSync(tempPath, finalPath);
+  } catch (err) {
+    try {
+      fs.copyFileSync(tempPath, finalPath);
+    } finally {
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    }
+  }
+}
+
 // ─── 6. Load or create the yearly workbook ───────────────────────────────────
 function loadOrCreateWorkbook(filePath) {
   if (fs.existsSync(filePath)) {
@@ -146,7 +175,7 @@ function appendInvoiceRow(invoiceData) {
   const localWb   = loadOrCreateWorkbook(localPath);
   const localWs   = ensureMonthSheet(localWb, sheetName);
   XLSX.utils.sheet_add_aoa(localWs, [newRow], { origin: -1 });
-  XLSX.writeFile(localWb, localPath);
+  atomicWriteXLSX(localWb, localPath);
   console.log(`[ExcelBackup] Row appended (local) → ${fileName} [${sheetName}]`);
 
   // ── Write to OneDrive folder (if configured) ──
@@ -160,12 +189,12 @@ function appendInvoiceRow(invoiceData) {
       const odWb = loadOrCreateWorkbook(odPath);
       const odWs = ensureMonthSheet(odWb, sheetName);
       XLSX.utils.sheet_add_aoa(odWs, [newRow], { origin: -1 });
-      XLSX.writeFile(odWb, odPath);
+      atomicWriteXLSX(odWb, odPath);
       console.log(`[ExcelBackup] Row appended (OneDrive) → ${odPath}`);
 
       // Update last_backup.txt
       const backupTxtPath = path.join(onedrivePath, "last_backup.txt");
-      fs.writeFileSync(backupTxtPath, new Date().toISOString(), "utf8");
+      atomicWriteText(new Date().toISOString(), backupTxtPath);
       console.log(`[ExcelBackup] last_backup.txt updated`);
     } catch (odErr) {
       console.error("[ExcelBackup] OneDrive write failed (local copy still saved):", odErr.message);
@@ -180,7 +209,7 @@ function appendInvoiceRow(invoiceData) {
     const extWb = loadOrCreateWorkbook(extPath);
     const extWs = ensureMonthSheet(extWb, sheetName);
     XLSX.utils.sheet_add_aoa(extWs, [newRow], { origin: -1 });
-    XLSX.writeFile(extWb, extPath);
+    atomicWriteXLSX(extWb, extPath);
     console.log(`[ExcelBackup] Row appended (External Docs) → ${extPath}`);
   } catch (extErr) {
     console.error("[ExcelBackup] External Documents write failed:", extErr.message);

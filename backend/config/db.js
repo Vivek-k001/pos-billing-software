@@ -22,6 +22,9 @@ if (!dbPath) {
 console.log(`Connecting to SQLite database at: ${dbPath}`);
 const db = new Database(dbPath);
 
+// Enable WAL mode for better concurrency
+db.pragma("journal_mode = WAL");
+
 // Enable foreign keys
 db.pragma("foreign_keys = ON");
 
@@ -32,10 +35,10 @@ const initSchema = () => {
     const userTableDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
     if (userTableDef && userTableDef.sql && userTableDef.sql.includes("'owner'")) {
       console.log("[DB] Migrating table 'users' CHECK constraint from 'owner' to 'admin'...");
-      
+
       const runMigration = db.transaction(() => {
         db.prepare("ALTER TABLE users RENAME TO _users_old").run();
-        
+
         db.prepare(`
           CREATE TABLE users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,7 +50,7 @@ const initSchema = () => {
             updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
-        
+
         db.prepare(`
           INSERT INTO users (id, name, email, password, role, createdAt, updatedAt)
           SELECT id, name,
@@ -57,10 +60,10 @@ const initSchema = () => {
                  createdAt, updatedAt
           FROM _users_old
         `).run();
-        
+
         db.prepare("DROP TABLE _users_old").run();
       });
-      
+
       runMigration();
       console.log("[DB] Table 'users' CHECK constraint migration complete.");
     }

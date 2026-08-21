@@ -66,6 +66,15 @@ app.use((req, res, next) => {
   next();
 });
 
+// Global Error Handler
+app.use((err, req, res, next) => {
+  console.error("[Global Error Handler]:", err);
+  res.status(err.status || 500).json({
+    message: err.message || "An unexpected error occurred on the server.",
+    error: process.env.NODE_ENV === "development" ? err : {}
+  });
+});
+
 const server = app.listen(PORT, '127.0.0.1', () => {
   console.log(`Server running privately on http://127.0.0.1:${PORT}`);
   connectDB()
