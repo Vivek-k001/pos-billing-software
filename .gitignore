@@ -11,3 +11,7 @@ Thumbs.db
 dist/
 out/
 release/
+
+# SQLite temp files
+*.db-shm
+*.db-wal
