@@ -33,12 +33,41 @@
 
 /* Brand */
 .sb-brand {
-  display: flex; align-items: center; gap: 10px;
-  color: #c00026; font-weight: 700; font-size: 14px;
-  margin-bottom: 14px; padding-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
   border-bottom: 1px solid #f0dfe4;
 }
-.sb-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: contain; }
+.sb-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: contain;
+  border: 2px solid #f5c0c8;
+}
+.sb-brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.sb-brand-name {
+  color: #c00026;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  font-family: 'DM Sans', sans-serif;
+}
+.sb-brand-sub {
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 400;
+  font-family: 'DM Sans', sans-serif;
+  letter-spacing: 0.3px;
+}
 
 /* Role badge */
 .sb-role-badge {
@@ -50,6 +79,23 @@
 
 /* Nav */
 .sb-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+
+/* Nav item wrapper — carries the red left accent bar when active */
+.sb-item-wrap {
+  position: relative;
+  border-radius: 8px;
+}
+.sb-item-wrap.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background: #c00026;
+  border-radius: 0 3px 3px 0;
+}
 
 .sb-btn {
   width: 100%;
@@ -85,6 +131,7 @@
   margin-top: 10px;
   background: #fce4ec; /* Pink squircle */
   color: #c00026;      /* Red font text */
+  border: 1px solid #c00026; /* Red outline */
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-weight: 700;
   font-size: 18px;

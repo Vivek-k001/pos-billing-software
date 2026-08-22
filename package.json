@@ -1,6 +1,8 @@
 {
   "name": "pos-system",
   "version": "1.0.0",
+  "description": "Image Office POS - Point of Sale & Billing Software",
+  "author": "Image Office",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -35,6 +37,8 @@
       "backend/**/*",
       "frontend/dist/**/*",
       "frontend/public/logo1.ico",
+      "frontend/public/installer-sidebar.bmp",
+      "frontend/public/installer-header.bmp",
       "package.json"
     ],
     "win": {
@@ -43,7 +47,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Image Office POS",
+      "installerSidebar": "frontend/public/installer-sidebar.bmp",
+      "uninstallerSidebar": "frontend/public/installer-sidebar.bmp",
+      "installerHeader": "frontend/public/installer-header.bmp"
     }
   }
 }

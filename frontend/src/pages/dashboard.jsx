@@ -212,16 +212,27 @@ const BackupStatusWidget = ({ api }) => {
       >
         <span>{icon}</span>
         <span>{stateText}</span>
-        <button
-          onClick={() => setShowConfig(!showConfig)}
-          style={{
-            background: "none", border: "none", cursor: "pointer",
-            fontSize: "16px", padding: 0, marginLeft: "4px"
-          }}
-          title="Configure OneDrive Backup"
-        >
-          ⚙️
-        </button>
+          <button
+            onClick={() => setShowConfig(!showConfig)}
+            style={{
+              background: "none", border: "none", cursor: "pointer",
+              fontSize: "16px", padding: 0, marginLeft: "4px",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              width: "24px", height: "24px" // Fixed dimensions to prevent layout shifts
+            }}
+            title="Configure OneDrive Backup"
+          >
+            <span style={{
+              display: "flex", alignItems: "center", justifyContent: "center",
+              transition: "transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+              transform: showConfig ? "rotate(180deg)" : "rotate(0deg)",
+              transformOrigin: "center center",
+              lineHeight: 1, // Ensures the bounding box exactly fits the emoji
+              width: "16px", height: "16px"
+            }}>
+              ⚙️
+            </span>
+          </button>
       </div>
 
       {showConfig && (

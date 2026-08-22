@@ -61,6 +61,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    show: false,
     title: "Image Office POS",
     icon: path.join(__dirname, "frontend", "public", "logo1.ico"),
     webPreferences: {
@@ -73,8 +74,11 @@ function createWindow() {
   // Hide the default electron menu bar for a cleaner desktop UI
   mainWindow.setMenuBarVisibility(false);
   
-  // Maximize the window on startup
-  mainWindow.maximize();
+  // Maximize and show the window only when it is ready, avoiding visual glitching
+  mainWindow.once("ready-to-show", () => {
+    mainWindow.maximize();
+    mainWindow.show();
+  });
 
   const serverUrl = `http://localhost:${PORT}`;
   console.log(`Polling server at ${serverUrl}/api/health...`);

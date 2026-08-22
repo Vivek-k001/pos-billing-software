@@ -100,7 +100,10 @@ const Sidebar = () => {
 
         <div className="sb-brand">
           <img src="/logo.png" alt="logo" className="sb-logo" />
-          <span>IMAGE OFFICE</span>
+          <div className="sb-brand-text">
+            <span className="sb-brand-name">IMAGE OFFICE</span>
+            <span className="sb-brand-sub">Point of Sale</span>
+          </div>
         </div>
 
         {/* Staff Module (Temporarily Disabled) */}
@@ -111,12 +114,14 @@ const Sidebar = () => {
 
         <nav className="sb-nav">
           {navItems.map((item) => (
-            <button key={item.path}
-              className={`sb-btn ${location.pathname === item.path ? "active" : ""}`}
-              onClick={() => handleNav(item.path)}>
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
+            <div key={item.path} className={`sb-item-wrap ${location.pathname === item.path ? "active" : ""}`}>
+              <button
+                className={`sb-btn ${location.pathname === item.path ? "active" : ""}`}
+                onClick={() => handleNav(item.path)}>
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            </div>
           ))}
 
           {/* Logout always right below the last nav button */}
