@@ -218,7 +218,7 @@ const Login = ({ onLogin }) => {
           </form>
 
           <p className="card-footer">
-            Secure login powered by <strong>Image Office Solutions</strong>
+            Secure login for <strong>Image Office Solutions</strong>
           </p>
         </div>
       </div>

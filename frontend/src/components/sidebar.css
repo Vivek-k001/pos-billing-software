@@ -229,3 +229,107 @@
     backdrop-filter: blur(2px);
   }
 }
+
+/* =============================================
+   LOGOUT CONFIRMATION MODAL
+   ============================================= */
+
+/* Full-screen blurred overlay */
+.logout-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: modalOverlayIn 0.2s ease;
+}
+
+@keyframes modalOverlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* The card */
+.logout-modal {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 40px 36px 32px;
+  width: 360px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(192, 0, 38, 0.15), 0 8px 24px rgba(0,0,0,0.12);
+  animation: modalCardIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-family: 'DM Sans', sans-serif;
+}
+
+@keyframes modalCardIn {
+  from { opacity: 0; transform: scale(0.88) translateY(16px); }
+  to   { opacity: 1; transform: scale(1)   translateY(0);     }
+}
+
+/* Title */
+.logout-modal-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 0 0 8px;
+  letter-spacing: -0.3px;
+}
+
+/* Subtitle */
+.logout-modal-sub {
+  font-size: 13px;
+  color: #888;
+  margin: 0 0 24px;
+  line-height: 1.5;
+}
+
+/* Button row */
+.logout-modal-btns {
+  display: flex;
+  gap: 10px;
+}
+
+/* Base button */
+.logout-modal-btn {
+  flex: 1;
+  padding: 12px 10px;
+  border-radius: 50px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
+}
+
+.logout-modal-btn:active {
+  transform: scale(0.96);
+}
+
+/* Cancel — left button */
+.logout-modal-btn.cancel {
+  background: #fce4ec;
+  color: #c00026;
+}
+
+.logout-modal-btn.cancel.focused {
+  background: #c00026;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(192, 0, 38, 0.35);
+}
+
+/* Logout — right button (destructive) */
+.logout-modal-btn.confirm {
+  background: #f5f5f5;
+  color: #c00026;
+}
+
+.logout-modal-btn.confirm.focused {
+  background: #c00026;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(192, 0, 38, 0.35);
+}

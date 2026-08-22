@@ -12,11 +12,31 @@ const Sidebar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [time, setTime] = useState(new Date());
   const [is24Hour, setIs24Hour] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  // "cancel" = left button focused, "logout" = right button focused
+  const [modalFocus, setModalFocus] = useState("cancel");
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Keyboard navigation for the logout modal
+  useEffect(() => {
+    if (!showLogoutModal) return;
+    const handleKey = (e) => {
+      if (e.key === "ArrowLeft")  { e.preventDefault(); setModalFocus("cancel"); }
+      if (e.key === "ArrowRight") { e.preventDefault(); setModalFocus("logout"); }
+      if (e.key === "Enter") {
+        e.preventDefault(); // Prevent browser from firing click on the still-focused sidebar Logout button
+        if (modalFocus === "logout") confirmLogout();
+        else setShowLogoutModal(false);
+      }
+      if (e.key === "Escape") setShowLogoutModal(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [showLogoutModal, modalFocus]);
 
   const formatTime = (date) => {
     let hours = date.getHours();
@@ -34,8 +54,14 @@ const Sidebar = () => {
     return `${hours}:${minutes}:${seconds}`;
   };
 
+  // Shows the confirmation modal (resets focus to Cancel each time)
   const handleLogout = () => {
-    // Rely on clearSession inside App.jsx via pos-session-cleared event, or just clear right here.
+    setModalFocus("cancel");
+    setShowLogoutModal(true);
+  };
+
+  // Actual logout — only called after user confirms
+  const confirmLogout = () => {
     sessionStorage.removeItem("pos-session");
     localStorage.removeItem("pos-remembered-session");
     localStorage.removeItem("pos-session");
@@ -142,6 +168,32 @@ const Sidebar = () => {
         </div>
 
       </div>
+
+      {/* ── Logout Confirmation Modal ── */}
+      {showLogoutModal && (
+        <div className="logout-modal-overlay" onClick={() => setShowLogoutModal(false)}>
+          <div className="logout-modal" onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true" aria-labelledby="logout-title">
+            <h3 className="logout-modal-title" id="logout-title">Logging out?</h3>
+            <p className="logout-modal-sub">You will be returned to the login screen.</p>
+            <div className="logout-modal-btns">
+              <button
+                className={`logout-modal-btn cancel ${modalFocus === "cancel" ? "focused" : ""}`}
+                onClick={() => setShowLogoutModal(false)}
+                onMouseEnter={() => setModalFocus("cancel")}
+              >
+                Cancel
+              </button>
+              <button
+                className={`logout-modal-btn confirm ${modalFocus === "logout" ? "focused" : ""}`}
+                onClick={confirmLogout}
+                onMouseEnter={() => setModalFocus("logout")}
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
