@@ -395,16 +395,16 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td className="footer-note" colSpan={4} rowSpan={3}>Note: {selectedInvoice.details?.note || "N/A"}</td>
-                        <td className="footer-label footer-pink">Without VAT</td>
+                        <td className="footer-note" colSpan={3} rowSpan={3}>Note: {selectedInvoice.details?.note || "N/A"}</td>
+                        <td className="footer-label footer-pink" colSpan={2}>Without VAT</td>
                         <td className="footer-value footer-pink">{(selectedInvoice.subtotal || 0).toFixed(2)}</td>
                       </tr>
                       <tr>
-                        <td className="footer-label footer-pink">VAT @5%</td>
+                        <td className="footer-label footer-pink" colSpan={2}>VAT @5%</td>
                         <td className="footer-value footer-pink">{(selectedInvoice.vatTotal || 0).toFixed(2)}</td>
                       </tr>
                       <tr>
-                        <td className="footer-label footer-pink">Discount</td>
+                        <td className="footer-label footer-pink" colSpan={2}>Discount</td>
                         <td className="footer-value footer-pink">
                           {selectedInvoice.discountType === "percentage"
                             ? `${selectedInvoice.discount ? Number(selectedInvoice.discount).toFixed(2) : ""}`
@@ -413,8 +413,8 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                         </td>
                       </tr>
                       <tr>
-                        <td className="footer-total-dhs" colSpan={4}>Total Dhs. <strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
-                        <td className="footer-label footer-pink">G. total</td>
+                        <td className="footer-total-dhs" colSpan={3}>Total Dhs. <strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
+                        <td className="footer-label footer-pink" colSpan={2}>G. total</td>
                         <td className="footer-value footer-pink"><strong>{(selectedInvoice.grandTotal || 0).toFixed(2)}</strong></td>
                       </tr>
                     </tfoot>
@@ -426,8 +426,8 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     <span className="payment-opt">Card: <span className="checkbox-box">{selectedInvoice.paymentMethod?.includes("Card") ? "✓" : ""}</span></span>
                     <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{selectedInvoice.paymentMethod?.includes("Bank Transfer") ? "✓" : ""}</span></span>
                   </div>
-                  <div className="signature-row">
-                    <span>Customer Signature: ___________________________</span>
+                  <div className="signature-row" style={{ marginTop: "15mm" }}>
+                    <span>Customer Signature:</span>
                     <span>For Image Office Solutions</span>
                   </div>
                 </div>

@@ -664,16 +664,16 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             </tbody>
             <tfoot>
               <tr>
-                <td className="footer-note" colSpan={4} rowSpan={3}>Note: {invoiceDetails.note}</td>
-                <td className="footer-label footer-pink">Without VAT</td>
+                <td className="footer-note" colSpan={3} rowSpan={3}>Note: {invoiceDetails.note}</td>
+                <td className="footer-label footer-pink" colSpan={2}>Without VAT</td>
                 <td className="footer-value footer-pink">{subTotal.toFixed(2)}</td>
               </tr>
               <tr>
-                <td className="footer-label footer-pink">VAT @5%</td>
+                <td className="footer-label footer-pink" colSpan={2}>VAT @5%</td>
                 <td className="footer-value footer-pink">{totalVat.toFixed(2)}</td>
               </tr>
               <tr>
-                <td className="footer-label footer-pink">Discount</td>
+                <td className="footer-label footer-pink" colSpan={2}>Discount</td>
                 <td className="footer-value footer-pink">
                   {invoiceDetails.discountType === "percentage"
                     ? `${invoiceDetails.discount}% (AED ${(subTotal * (Number(invoiceDetails.discount) / 100)).toFixed(2)})`
@@ -682,8 +682,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                 </td>
               </tr>
               <tr>
-                <td className="footer-total-dhs" colSpan={4}>Total Dhs. <strong>{grandTotal.toFixed(2)}</strong></td>
-                <td className="footer-label footer-pink">G. total</td>
+                <td className="footer-total-dhs" colSpan={3}>Total Dhs. <strong>{grandTotal.toFixed(2)}</strong></td>
+                <td className="footer-label footer-pink" colSpan={2}>G. total</td>
                 <td className="footer-value footer-pink"><strong>{grandTotal.toFixed(2)}</strong></td>
               </tr>
             </tfoot>
@@ -695,8 +695,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <span className="payment-opt">Card: <span className="checkbox-box">{invoiceDetails.paymentMethod === "Card" ? "✓" : ""}</span></span>
             <span className="payment-opt">Bank Transfer: <span className="checkbox-box">{invoiceDetails.paymentMethod === "Bank Transfer" ? "✓" : ""}</span></span>
           </div>
-          <div className="signature-row">
-            <span>Customer Signature: ___________________________</span>
+          <div className="signature-row" style={{ marginTop: "15mm" }}>
+            <span>Customer Signature:</span>
             <span>For Image Office Solutions</span>
           </div>
         </div>
