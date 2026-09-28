@@ -111,6 +111,16 @@ const initSchema = () => {
     // Column already exists — ignore
   }
 
+  // Self-healing migration: reset any corrupted negative stock to 0
+  try {
+    const negStock = db.prepare("UPDATE products SET stock = 0 WHERE stock < 0").run();
+    if (negStock.changes > 0) {
+      console.log(`[DB] Healed ${negStock.changes} product(s) with negative stock to 0`);
+    }
+  } catch (err) {
+    console.error("[DB] Negative stock self-healing check failed:", err.message);
+  }
+
   // 3. Customers Table
   db.prepare(`
     CREATE TABLE IF NOT EXISTS customers (

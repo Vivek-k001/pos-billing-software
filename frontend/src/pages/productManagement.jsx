@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import Sidebar from "../components/sidebar";
 import { createApi, readSession } from "../api/client";
 import "./productManagement.css";
-import { Plus, Edit2, Trash2, X, Search, Package, AlertTriangle, XCircle, Wallet } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Search, Package, AlertTriangle, XCircle, Wallet, ChevronLeft, ChevronRight } from "lucide-react";
 
 const ProductManagement = () => {
   const session = readSession();
@@ -16,6 +16,8 @@ const ProductManagement = () => {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [showCategorySuggestions, setShowCategorySuggestions] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const [formData, setFormData] = useState({
     name: "",
@@ -57,7 +59,7 @@ const ProductManagement = () => {
     return "Just now";
   };
 
-  // Derived Stats
+  // Derived Stats with clamped non-negative stock
   const stats = useMemo(() => {
     let total = products.length;
     let lowStock = 0;
@@ -65,14 +67,19 @@ const ProductManagement = () => {
     let inventoryValue = 0;
 
     products.forEach(p => {
-      const s = p.stock || 0;
-      if (s === 0) outOfStock++;
+      const s = Math.max(0, Number(p.stock) || 0);
+      if (s <= 0) outOfStock++;
       else if (s < 10) lowStock++;
       inventoryValue += s * (parseFloat(p.price) || 0);
     });
 
     return { total, lowStock, outOfStock, inventoryValue };
   }, [products]);
+
+  // Reset page to 1 whenever search term changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
@@ -227,20 +234,21 @@ const ProductManagement = () => {
   
   // Render stock bar indicator
   const renderStockBar = (stock, maxStock) => {
-    const s = stock || 0;
-    const m = maxStock && maxStock > 0 ? maxStock : (s > 10 ? s : 10); // default to 10 if not set or just for visual
+    const rawStock = stock != null ? Number(stock) : 0;
+    const s = Math.max(0, rawStock);
+    const m = maxStock && Number(maxStock) > 0 ? Number(maxStock) : (s > 10 ? s : 10); // default to 10 if not set or just for visual
     
     let colorClass = "stock-bar-green";
     let statusId = "In Stock";
     let percentage = Math.min((s / m) * 100, 100);
     
-    if (s === 0) {
+    if (s <= 0) {
       colorClass = "stock-bar-red";
       percentage = 5; // tiny blip
       statusId = "Out of Stock";
     } else {
       // If maxStock is set, use 75% threshold (as requested, e.g., 7/10 is yellow). Otherwise, use absolute < 10 fallback.
-      const isLowStock = maxStock && maxStock > 0 ? (s <= maxStock * 0.75) : (s < 10);
+      const isLowStock = maxStock && Number(maxStock) > 0 ? (s <= Number(maxStock) * 0.75) : (s < 10);
       if (isLowStock) {
         colorClass = "stock-bar-yellow";
         statusId = "Low Stock";
@@ -248,13 +256,13 @@ const ProductManagement = () => {
     }
 
     // Display string: e.g. "9/10" if maxStock is set, else just "9"
-    const displayText = maxStock && maxStock > 0 ? `${s}/${maxStock}` : `${s}`;
+    const displayText = maxStock && Number(maxStock) > 0 ? `${s}/${maxStock}` : `${s}`;
 
     return (
       <div className="stock-indicator-wrapper">
         <div className="stock-count-text">
           <span className="current-stock">{displayText}</span>
-          <span className="stock-status-label">{statusId}</span>
+          <span className="stock-status-label" style={{ color: s <= 0 ? "#c00026" : undefined }}>{statusId}</span>
         </div>
         <div className="stock-bar-bg">
           <div className={`stock-bar-fill ${colorClass}`} style={{ width: `${percentage}%` }}></div>
@@ -262,6 +270,13 @@ const ProductManagement = () => {
       </div>
     );
   };
+
+  const totalPages = Math.ceil(filteredProducts.length / PAGE_SIZE) || 1;
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const paginatedProducts = filteredProducts.slice(startIdx, startIdx + PAGE_SIZE);
+  const startCount = filteredProducts.length === 0 ? 0 : startIdx + 1;
+  const endCount = Math.min(safePage * PAGE_SIZE, filteredProducts.length);
 
   return (
     <div className="page-layout">
@@ -342,6 +357,39 @@ const ProductManagement = () => {
         {loading && <div className="loading-bar">Loading...</div>}
 
         <div className="card glass-card">
+          <div className="table-header-toolbar">
+            <div className="table-header-title">
+              <span>All Products ({filteredProducts.length})</span>
+            </div>
+            <div className="table-pagination-top">
+              <span className="pagination-text">
+                Page {safePage} of {totalPages} ({startCount}–{endCount})
+              </span>
+              <div className="pagination-btn-group">
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  title="Previous page"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  title="Next page"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="table-scroll">
             <table className="products-table premium-table">
               <thead>
@@ -357,14 +405,14 @@ const ProductManagement = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.length === 0 ? (
+                {paginatedProducts.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: "center", padding: "40px", color: "#999" }}>
+                    <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#999" }}>
                       {searchTerm ? "No products found matching your search." : "No products yet. Click 'Add Product' to create one."}
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map(product => (
+                  paginatedProducts.map(product => (
                     <tr key={product.id} className="table-row-hover">
                       <td style={{ fontWeight: 600, color: "#111" }}>{product.name}</td>
                       <td><span className="sku-badge">{product.sku}</span></td>
@@ -397,6 +445,36 @@ const ProductManagement = () => {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <div className="table-pagination-footer">
+              <span className="pagination-text">
+                Showing {startCount} to {endCount} of {filteredProducts.length} items
+              </span>
+              <div className="pagination-btn-group">
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  title="Previous page"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  title="Next page"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

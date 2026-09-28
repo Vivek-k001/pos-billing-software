@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Eye, Printer, Search, ShieldAlert, X } from "lucide-react";
+import { Eye, Printer, Search, ShieldAlert, X, ChevronLeft, ChevronRight } from "lucide-react";
 import Sidebar from "../components/sidebar";
 import "./invoicesHistory.css";
 import "./dashboard.css"; // Reuse existing table and layout classes
@@ -14,11 +14,18 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
   const [statusFilter, setStatusFilter] = useState("All");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [message, setMessage] = useState("");
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [confirmVoidId, setConfirmVoidId] = useState(null);
+
+  // Reset page to 1 when filters or search change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, startDate, endDate]);
 
 
 
@@ -87,6 +94,13 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
   const handlePrint = () => {
     window.print();
   };
+
+  const totalPages = Math.ceil(filteredInvoices.length / PAGE_SIZE) || 1;
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const paginatedInvoices = filteredInvoices.slice(startIdx, startIdx + PAGE_SIZE);
+  const startCount = filteredInvoices.length === 0 ? 0 : startIdx + 1;
+  const endCount = Math.min(safePage * PAGE_SIZE, filteredInvoices.length);
 
   return (
     <div className="page-layout">
@@ -165,9 +179,38 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
         </div>
 
         <div className="card" style={{ marginTop: "20px" }}>
-          <div className="da-table-header">
-            <h3 className="products-heading" style={{ margin: 0 }}>All Records</h3>
-            <span className="da-inv-count">{filteredInvoices.length} found</span>
+          <div className="da-table-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <h3 className="products-heading" style={{ margin: 0 }}>All Records</h3>
+              <span className="da-inv-count">{filteredInvoices.length} found</span>
+            </div>
+            <div className="table-pagination-top">
+              <span className="pagination-text">
+                Page {safePage} of {totalPages} ({startCount}–{endCount})
+              </span>
+              <div className="pagination-btn-group">
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  title="Previous page"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  title="Next page"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
           </div>
           <div className="table-scroll" style={{ marginTop: "14px" }}>
             <table className="products-table">
@@ -184,7 +227,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                 </tr>
               </thead>
               <tbody>
-                {filteredInvoices.map((invoice) => (
+                {paginatedInvoices.map((invoice) => (
                   <tr key={invoice.id} style={{ opacity: invoice.status === "Voided" ? 0.6 : 1 }}>
                     <td style={{ fontWeight: 600, color: "#c00026" }}>{invoice.invoiceNumber}</td>
                     <td>{invoice.date ? new Date(invoice.date).toLocaleDateString("en-AE") : "—"}</td>
@@ -233,7 +276,7 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
                     </td>
                   </tr>
                 ))}
-                {filteredInvoices.length === 0 && (
+                {paginatedInvoices.length === 0 && (
                   <tr>
                     <td colSpan={8} style={{ textAlign: "center", color: "#999", padding: 24 }}>
                       No invoices found matching criteria.
@@ -243,6 +286,36 @@ const InvoicesHistory = ({ invoices = [], onRefresh, api }) => {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <div className="table-pagination-footer" style={{ marginTop: "14px" }}>
+              <span className="pagination-text">
+                Showing {startCount} to {endCount} of {filteredInvoices.length} items
+              </span>
+              <div className="pagination-btn-group">
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  title="Previous page"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button 
+                  type="button"
+                  className="pagination-btn" 
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  title="Next page"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

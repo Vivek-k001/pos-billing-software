@@ -69,26 +69,49 @@ exports.createInvoice = async (req, res) => {
       throw new Error("At least one invoice item is required");
     }
 
+    // 1. Aggregate requested quantities by productId into a Map
+    const requestedQtyByProduct = new Map();
+    for (const item of items) {
+      const productId = Number(item.productId);
+      const qty = Number(item.qty);
+
+      if (!productId) {
+        throw new Error("Invalid or missing product ID on item");
+      }
+
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new Error(`Invalid quantity for ${item.name || "item"}`);
+      }
+
+      requestedQtyByProduct.set(productId, (requestedQtyByProduct.get(productId) || 0) + qty);
+    }
+
+    // 2. Fetch products and verify requestedTotal <= product.stock for every product
+    const productCache = new Map();
+    for (const [productId, requestedTotal] of requestedQtyByProduct.entries()) {
+      const product = db.prepare("SELECT * FROM products WHERE id = ?").get(productId);
+      if (!product) {
+        throw new Error(`Product not found (ID: ${productId})`);
+      }
+
+      const availableStock = Math.max(0, Number(product.stock) || 0);
+      if (requestedTotal > product.stock) {
+        throw new Error(
+          `Insufficient stock for ${product.name}: only ${availableStock} available, but ${requestedTotal} requested across the invoice`
+        );
+      }
+
+      productCache.set(productId, product);
+    }
+
+    // 3. Build invoice items
     const invoiceItems = [];
     const invoiceDate = new Date().toISOString();
 
     for (const item of items) {
-      // Products in SQLite are identified by integer primary keys
       const productId = Number(item.productId);
-      const product = db.prepare("SELECT * FROM products WHERE id = ?").get(productId);
+      const product = productCache.get(productId);
       const qty = Number(item.qty);
-
-      if (!product) {
-        throw new Error("Product not found");
-      }
-
-      if (!Number.isFinite(qty) || qty <= 0) {
-        throw new Error(`Invalid quantity for ${product.name}`);
-      }
-
-      if (product.stock < qty) {
-        throw new Error(`Insufficient stock for ${product.name}`);
-      }
 
       invoiceItems.push({
         productId: String(product.id),
@@ -105,10 +128,16 @@ exports.createInvoice = async (req, res) => {
 
     const calc = calculateInvoice(invoiceItems, Number(discount) || 0, discountType);
 
-    // 1. Decrement product stocks
-    const updateStock = db.prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
-    for (const item of invoiceItems) {
-      updateStock.run(item.qty, Number(item.productId));
+    // 4. Decrement product stocks enforcing non-negative stock at SQL engine level
+    const updateStock = db.prepare(
+      "UPDATE products SET stock = stock - ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ? AND stock >= ?"
+    );
+    for (const [productId, requestedTotal] of requestedQtyByProduct.entries()) {
+      const result = updateStock.run(requestedTotal, productId, requestedTotal);
+      if (result.changes === 0) {
+        const product = productCache.get(productId);
+        throw new Error(`Stock deduction failed for ${product ? product.name : `Product #${productId}`}. Insufficient stock.`);
+      }
     }
 
     // 2. Insert Invoice
@@ -245,7 +274,7 @@ exports.voidInvoice = async (req, res) => {
     const items = db.prepare("SELECT * FROM invoice_items WHERE invoiceId = ?").all(invoice.id);
 
     // Restore stock for all items
-    const restoreStock = db.prepare("UPDATE products SET stock = stock + ? WHERE id = ?");
+    const restoreStock = db.prepare("UPDATE products SET stock = stock + ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?");
     for (const item of items) {
       if (item.productId) {
         restoreStock.run(item.qty, Number(item.productId));

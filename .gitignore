@@ -11,6 +11,9 @@ Thumbs.db
 dist/
 out/
 release/
+pdf_preview/
+pdf_preview_handover/
+guide_preview/
 
 # SQLite temp files
 *.db-shm

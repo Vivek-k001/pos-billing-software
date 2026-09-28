@@ -85,6 +85,16 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
     });
   };
 
+  const getUnitsAlreadyInOtherRows = (productId, currentRowId) => {
+    if (!productId) return 0;
+    return products.reduce((sum, item) => {
+      if (item.id !== currentRowId && String(item.productId) === String(productId)) {
+        return sum + (Number(item.quantity) || 0);
+      }
+      return sum;
+    }, 0);
+  };
+
   const selectProduct = (rowId, product) => {
     setProducts(products.map((p) => {
       if (p.id !== rowId) return p;
@@ -100,7 +110,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
         productId: product.id,
         name: product.name,
         price: product.price,
-        stock: product.stock || 0,
+        stock: Math.max(0, Number(product.stock) || 0),
         vatApplicable: product.vatApplicable !== false,
         vatRate: typeof product.vat === "number" ? product.vat : 5,
         total,
@@ -191,7 +201,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
         u.productId = matchedProduct.id;
         u.name = matchedProduct.name;
         u.price = matchedProduct.price;
-        u.stock = matchedProduct.stock || 0;
+        u.stock = Math.max(0, Number(matchedProduct.stock) || 0);
         u.vatApplicable = matchedProduct.vatApplicable !== false;
         u.vatRate = typeof matchedProduct.vat === "number" ? matchedProduct.vat : 5;
       } else if (field === "name") {
@@ -268,12 +278,28 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       return;
     }
 
-    const stockErrors = products.filter(
-      (p) => p.productId && Number(p.quantity) > (p.stock || 0)
-    );
-    if (stockErrors.length > 0) {
-      setMessage(`Insufficient stock for: ${stockErrors.map((p) => `${p.name} (Stock: ${p.stock})`).join(", ")}. Please adjust quantities.`);
-      return;
+    // Multi-row stock validation: aggregate requested quantities by product ID
+    const stockUsageMap = new Map();
+    for (const p of products) {
+      if (p.productId) {
+        const pId = String(p.productId);
+        const current = stockUsageMap.get(pId) || {
+          name: p.name,
+          stock: Math.max(0, Number(p.stock) || 0),
+          totalQty: 0
+        };
+        current.totalQty += (Number(p.quantity) || 0);
+        stockUsageMap.set(pId, current);
+      }
+    }
+
+    for (const [, usage] of stockUsageMap.entries()) {
+      if (usage.totalQty > usage.stock) {
+        setMessage(
+          `Cannot save invoice! Stock exceeded for ${usage.name}: only ${usage.stock} available, but ${usage.totalQty} entered across the invoice. Please adjust quantities.`
+        );
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -454,6 +480,34 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
 
         {/* Products */}
         <div className="card">
+          {message && (
+            <div
+              className="alert-banner"
+              style={{
+                marginBottom: "16px",
+                padding: "12px 16px",
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px",
+                background: (message.startsWith("Saved") || message.includes("already saved")) ? "#d4edda" : "#fff2f4",
+                color: (message.startsWith("Saved") || message.includes("already saved")) ? "#155724" : "#c00026",
+                border: (message.startsWith("Saved") || message.includes("already saved")) ? "1px solid #c3e6cb" : "1px solid #f5c2c7"
+              }}
+            >
+              <span>{message}</span>
+              <button
+                type="button"
+                onClick={() => setMessage("")}
+                style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", display: "flex", alignItems: "center" }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
           <h3 className="products-heading">Products — VAT 5% Auto Applied</h3>
           <div className="table-scroll">
             <table className="products-table">
@@ -465,9 +519,26 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               </thead>
               <tbody>
                 {products.map((p, i) => {
-                  const hasStockErr = p.productId && Number(p.quantity) > p.stock;
+                  const catalogStock = Math.max(0, Number(p.stock) || 0);
+                  const totalUsedAcrossAllRows = p.productId
+                    ? products.reduce((sum, item) => {
+                        if (String(item.productId) === String(p.productId)) {
+                          return sum + (Number(item.quantity) || 0);
+                        }
+                        return sum;
+                      }, 0)
+                    : (Number(p.quantity) || 0);
+
+                  const isStockExceeded = Boolean(p.productId) && totalUsedAcrossAllRows > catalogStock;
+
                   return (
-                    <tr key={p.id} style={{ background: hasStockErr ? "#ffeef0" : "transparent" }}>
+                    <tr
+                      key={p.id}
+                      style={{
+                        background: isStockExceeded ? "#fff2f4" : "transparent",
+                        transition: "background 0.2s"
+                      }}
+                    >
                       <td className="row-num">{i + 1}</td>
                       <td style={{ position: "relative" }}>
                         <input
@@ -480,22 +551,89 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                           autoComplete="off"
                         />
                         {activeProductRowId === p.id && getProductSuggestions(p.name).length > 0 && (
-                          <ul className="suggestions-dropdown" style={{ position: "absolute", zIndex: 10, width: "220px", background: "#fff", border: "1px solid #ccc" }}>
-                            {getProductSuggestions(p.name).map((product) => (
-                              <li key={product.id} onMouseDown={() => selectProduct(p.id, product)} style={{ padding: "8px", cursor: "pointer", borderBottom: "1px solid #eee" }}>
-                                <strong>{product.name}</strong>
-                                {product.sku && <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>SKU: {product.sku}</span>}
-                                <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Stock: {product.stock} | Price: AED {product.price}</span>
-                              </li>
-                            ))}
+                          <ul
+                            className="suggestions-dropdown"
+                            style={{
+                              position: "absolute",
+                              zIndex: 20,
+                              width: "280px",
+                              background: "#fff",
+                              border: "1px solid #ddd",
+                              maxHeight: "220px",
+                              overflowY: "auto",
+                              boxShadow: "0 6px 16px rgba(0,0,0,0.12)",
+                              borderRadius: "6px"
+                            }}
+                          >
+                            {getProductSuggestions(p.name).map((product) => {
+                              const unitsInOther = getUnitsAlreadyInOtherRows(product.id, p.id);
+                              const catStock = Math.max(0, Number(product.stock) || 0);
+                              const availStock = Math.max(0, catStock - unitsInOther);
+                              const isOutOfStock = availStock <= 0;
+
+                              return (
+                                <li
+                                  key={product.id}
+                                  onMouseDown={() => selectProduct(p.id, product)}
+                                  style={{
+                                    padding: "8px 12px",
+                                    cursor: "pointer",
+                                    borderBottom: "1px solid #eee",
+                                    background: isOutOfStock ? "#fff8f8" : "#fff"
+                                  }}
+                                >
+                                  <strong>{product.name}</strong>
+                                  {product.sku && (
+                                    <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>
+                                      SKU: {product.sku}
+                                    </span>
+                                  )}
+                                  {isOutOfStock ? (
+                                    <span style={{ display: "block", fontSize: "11px", color: "#c00026", fontWeight: "bold" }}>
+                                      Out of Stock (0 available{unitsInOther > 0 ? ` — ${unitsInOther} already added in invoice` : ""})
+                                    </span>
+                                  ) : (
+                                    <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>
+                                      Stock: {availStock} {unitsInOther > 0 ? `(${unitsInOther} already added in invoice)` : ""} | Price: AED {product.price}
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
                           </ul>
                         )}
                       </td>
                       <td>
-                        <input type="number" min="1" value={p.quantity} onChange={(e) => updateProduct(p.id, "quantity", e.target.value)} placeholder="0" style={{ width: 60 }} />
+                        <input
+                          type="number"
+                          min="1"
+                          value={p.quantity}
+                          onChange={(e) => updateProduct(p.id, "quantity", e.target.value)}
+                          placeholder="0"
+                          style={{
+                            width: 60,
+                            outline: isStockExceeded ? "2px solid #c00026" : "none",
+                            borderColor: isStockExceeded ? "#c00026" : undefined
+                          }}
+                        />
                       </td>
-                      <td style={{ fontWeight: 600, color: p.stock < 10 ? "#c00026" : "#2a7d4f", textAlign: "center" }}>
-                        {p.productId ? p.stock : "—"}
+                      <td
+                        style={{
+                          fontWeight: 600,
+                          color: (catalogStock <= 0 || isStockExceeded) ? "#c00026" : (catalogStock < 10 ? "#e6a23c" : "#2a7d4f"),
+                          textAlign: "center"
+                        }}
+                      >
+                        {p.productId ? (
+                          <div>
+                            <span>{catalogStock}</span>
+                            {isStockExceeded && (
+                              <span style={{ color: "#c00026", fontSize: "11px", fontWeight: "bold", display: "block" }}>
+                                ({totalUsedAcrossAllRows} entered!)
+                              </span>
+                            )}
+                          </div>
+                        ) : "—"}
                       </td>
                       <td>
                         <input type="number" min="0" value={p.price} onChange={(e) => updateProduct(p.id, "price", e.target.value)} placeholder="0.00" style={{ width: 80 }} />
@@ -560,8 +698,31 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print A4</button>
           </div>
           {message && (
-            <div style={{ width: "100%", color: (message.startsWith("Saved") || message.includes("already saved")) ? "#2a7d4f" : "#c00026", fontSize: 13, fontWeight: 600 }}>
-              {message}
+            <div
+              className="alert-banner"
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: "6px",
+                fontSize: 13,
+                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px",
+                background: (message.startsWith("Saved") || message.includes("already saved")) ? "#d4edda" : "#fff2f4",
+                color: (message.startsWith("Saved") || message.includes("already saved")) ? "#155724" : "#c00026",
+                border: (message.startsWith("Saved") || message.includes("already saved")) ? "1px solid #c3e6cb" : "1px solid #f5c2c7"
+              }}
+            >
+              <span>{message}</span>
+              <button
+                type="button"
+                onClick={() => setMessage("")}
+                style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", display: "flex", alignItems: "center" }}
+              >
+                <X size={15} />
+              </button>
             </div>
           )}
         </div>

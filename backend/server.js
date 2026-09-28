@@ -60,7 +60,12 @@ app.use("/pdfs", express.static(invoiceHistoryPath));
 
 app.use((req, res, next) => {
   if (req.method === "GET" && !req.path.startsWith("/api")) {
-    return res.sendFile(path.join(frontendDist, "index.html"));
+    const indexPath = path.join(frontendDist, "index.html");
+    if (require("fs").existsSync(indexPath)) {
+      return res.sendFile(indexPath);
+    } else {
+      return res.status(404).send("Frontend build not found. Please run 'npm run build' in the root directory first.");
+    }
   }
 
   next();

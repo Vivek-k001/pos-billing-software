@@ -5,6 +5,8 @@ const formatProduct = (p) => {
   if (!p) return null;
   return {
     ...p,
+    stock: Math.max(0, Number(p.stock) || 0),
+    maxStock: Math.max(0, Number(p.maxStock) || 0),
     vatApplicable: Boolean(p.vatApplicable)
   };
 };
