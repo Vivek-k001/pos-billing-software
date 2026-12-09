@@ -76,9 +76,7 @@ function getSheetName(dateRef) {
   return `${MONTH_NAMES[d.getMonth()]}-${d.getFullYear()}`;
 }
 
-function atomicWriteXLSX(wb, finalPath) {
-  const tempPath = finalPath + ".tmp";
-  XLSX.writeFile(wb, tempPath, { bookType: "xlsx" });
+function atomicReplaceFile(tempPath, finalPath) {
   try {
     fs.renameSync(tempPath, finalPath);
   } catch (err) {
@@ -91,18 +89,25 @@ function atomicWriteXLSX(wb, finalPath) {
   }
 }
 
+function applyAutoColumnWidthsToWorkbook(wb) {
+  for (const name of wb.SheetNames || []) {
+    if (wb.Sheets[name]) {
+      applyAutoColumnWidths(wb.Sheets[name]);
+    }
+  }
+}
+
+function atomicWriteXLSX(wb, finalPath) {
+  applyAutoColumnWidthsToWorkbook(wb);
+  const tempPath = finalPath + ".tmp";
+  XLSX.writeFile(wb, tempPath, { bookType: "xlsx" });
+  atomicReplaceFile(tempPath, finalPath);
+}
+
 function atomicWriteText(content, finalPath) {
   const tempPath = finalPath + ".tmp";
   fs.writeFileSync(tempPath, content, "utf8");
-  try {
-    fs.renameSync(tempPath, finalPath);
-  } catch (err) {
-    try {
-      fs.copyFileSync(tempPath, finalPath);
-    } finally {
-      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
-    }
-  }
+  atomicReplaceFile(tempPath, finalPath);
 }
 
 // ─── 6. Load or create the yearly workbook ───────────────────────────────────
@@ -115,19 +120,31 @@ function loadOrCreateWorkbook(filePath) {
   return wb;
 }
 
-// ─── 7. Ensure a monthly sheet exists inside the workbook ────────────────────
+// ─── 7. Ensure a monthly sheet exists & auto-fit column widths ───────────────
+const MIN_COL_WIDTHS = [26, 26, 32, 18, 10, 16];
+
+function applyAutoColumnWidths(ws) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+  ws["!cols"] = MIN_COL_WIDTHS.map((minW, colIdx) => {
+    let maxLen = minW;
+    for (const row of rows) {
+      if (Array.isArray(row) && row[colIdx] != null) {
+        const len = String(row[colIdx]).length + 3;
+        if (len > maxLen) maxLen = len;
+      }
+    }
+    return { wch: Math.min(maxLen, 60) };
+  });
+}
+
 function ensureMonthSheet(wb, sheetName) {
-  if (wb.Sheets[sheetName]) return wb.Sheets[sheetName];
+  if (wb.Sheets[sheetName]) {
+    applyAutoColumnWidths(wb.Sheets[sheetName]);
+    return wb.Sheets[sheetName];
+  }
 
   const ws = XLSX.utils.aoa_to_sheet([HEADERS]);
-  ws["!cols"] = [
-    { wch: 22 }, // Date/Time
-    { wch: 18 }, // Invoice No
-    { wch: 25 }, // Customer Name
-    { wch: 16 }, // Phone No
-    { wch: 8  }, // Qty
-    { wch: 16 }, // Amount
-  ];
+  applyAutoColumnWidths(ws);
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
   console.log(`[ExcelBackup] Created sheet: ${sheetName}`);
   return wb.Sheets[sheetName];
@@ -175,6 +192,7 @@ function appendInvoiceRow(invoiceData) {
   const localWb   = loadOrCreateWorkbook(localPath);
   const localWs   = ensureMonthSheet(localWb, sheetName);
   XLSX.utils.sheet_add_aoa(localWs, [newRow], { origin: -1 });
+  applyAutoColumnWidths(localWs);
   atomicWriteXLSX(localWb, localPath);
   console.log(`[ExcelBackup] Row appended (local) → ${fileName} [${sheetName}]`);
 
@@ -189,6 +207,7 @@ function appendInvoiceRow(invoiceData) {
       const odWb = loadOrCreateWorkbook(odPath);
       const odWs = ensureMonthSheet(odWb, sheetName);
       XLSX.utils.sheet_add_aoa(odWs, [newRow], { origin: -1 });
+      applyAutoColumnWidths(odWs);
       atomicWriteXLSX(odWb, odPath);
       console.log(`[ExcelBackup] Row appended (OneDrive) → ${odPath}`);
 
@@ -209,6 +228,7 @@ function appendInvoiceRow(invoiceData) {
     const extWb = loadOrCreateWorkbook(extPath);
     const extWs = ensureMonthSheet(extWb, sheetName);
     XLSX.utils.sheet_add_aoa(extWs, [newRow], { origin: -1 });
+    applyAutoColumnWidths(extWs);
     atomicWriteXLSX(extWb, extPath);
     console.log(`[ExcelBackup] Row appended (External Docs) → ${extPath}`);
   } catch (extErr) {
@@ -216,7 +236,83 @@ function appendInvoiceRow(invoiceData) {
   }
 }
 
-// ─── 9. Public API ────────────────────────────────────────────────────────────
+// ─── 9. Mark an existing invoice row as VOID in all Excel copies ──────────────
+function updateVoidRowInFile(filePath, sheetName, invoiceNumber) {
+  if (!fs.existsSync(filePath)) return false;
+  const wb = XLSX.readFile(filePath);
+  const ws = wb.Sheets[sheetName];
+  if (!ws) return false;
+
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+  let updated = false;
+
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (!Array.isArray(row)) continue;
+    const cellInv = String(row[1] || "").trim();
+    if (cellInv === invoiceNumber) {
+      const origAmount = Number(row[5] || 0).toFixed(2);
+      row[1] = `${invoiceNumber} (VOID)`;
+      row[2] = `${row[2] || "Customer"} [VOIDED - orig AED ${origAmount}]`;
+      row[4] = 0; // Qty = 0 so Excel SUM() excludes voided units
+      row[5] = 0; // Amount = 0 so Excel SUM() excludes voided revenue
+      updated = true;
+      break;
+    }
+  }
+
+  if (!updated) return false;
+
+  const nextWs = XLSX.utils.aoa_to_sheet(rows);
+  applyAutoColumnWidths(nextWs);
+  wb.Sheets[sheetName] = nextWs;
+  atomicWriteXLSX(wb, filePath);
+  return true;
+}
+
+function markInvoiceVoidedInExcel(invoiceData) {
+  try {
+    const { date, invoiceNumber } = invoiceData || {};
+    if (!invoiceNumber) return;
+
+    const fileName = getYearlyFileName(date);
+    const sheetName = getSheetName(date);
+
+    // 1. Local customer-details/
+    const localPath = path.join(getCustomerDetailsDir(), fileName);
+    if (updateVoidRowInFile(localPath, sheetName, invoiceNumber)) {
+      console.log(`[ExcelBackup] Marked VOID (local) → ${invoiceNumber}`);
+    }
+
+    // 2. OneDrive folder
+    const onedrivePath = getOnedrivePath();
+    if (onedrivePath) {
+      try {
+        const odPath = path.join(onedrivePath, fileName);
+        if (updateVoidRowInFile(odPath, sheetName, invoiceNumber)) {
+          console.log(`[ExcelBackup] Marked VOID (OneDrive) → ${invoiceNumber}`);
+          atomicWriteText(new Date().toISOString(), path.join(onedrivePath, "last_backup.txt"));
+        }
+      } catch (odErr) {
+        console.error("[ExcelBackup] OneDrive void update failed:", odErr.message);
+      }
+    }
+
+    // 3. Fail-safe Documents/POS Backup/
+    try {
+      const extPath = path.join(os.homedir(), "Documents", "POS Backup", fileName);
+      if (updateVoidRowInFile(extPath, sheetName, invoiceNumber)) {
+        console.log(`[ExcelBackup] Marked VOID (External Docs) → ${invoiceNumber}`);
+      }
+    } catch (extErr) {
+      console.error("[ExcelBackup] External Docs void update failed:", extErr.message);
+    }
+  } catch (err) {
+    console.error("[ExcelBackup] ERROR — Void update failed:", err.message);
+  }
+}
+
+// ─── 10. Public API ───────────────────────────────────────────────────────────
 function backupInvoiceToExcel(invoiceData) {
   try {
     appendInvoiceRow(invoiceData);
@@ -227,8 +323,13 @@ function backupInvoiceToExcel(invoiceData) {
 
 module.exports = {
   backupInvoiceToExcel,
-  // Exposed for unit tests / manual use:
+  markInvoiceVoidedInExcel,
+  // Exposed for shared services / unit tests:
   getCustomerDetailsDir,
   getYearlyFileName,
   getSheetName,
+  ensureDir,
+  getOnedrivePath,
+  atomicReplaceFile,
+  atomicWriteText,
 };

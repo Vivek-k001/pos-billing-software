@@ -30,27 +30,32 @@ export const normalizeInvoice = (invoice) => {
     discount: Number(invoice.discount || 0),
     grand: Number(invoice.grandTotal || 0),
     payment: invoice.paymentMethod || "Cash",
+    status: invoice.status || "Active",
     date: invoice.date || invoice.createdAt
   };
 };
 
+export const isActiveInvoice = (invoice) => invoice?.status !== "Voided";
+
 export const summarizeInvoices = (invoices) =>
-  invoices.reduce(
-    (summary, invoice) => ({
-      invoices: summary.invoices + 1,
-      items: summary.items + Number(invoice.items || 0),
-      total: summary.total + Number(invoice.total || 0),
-      vat: summary.vat + Number(invoice.vat || 0),
-      discount: summary.discount + Number(invoice.discount || 0),
-      grand: summary.grand + Number(invoice.grand || 0)
-    }),
-    { invoices: 0, items: 0, total: 0, vat: 0, discount: 0, grand: 0 }
-  );
+  invoices
+    .filter(isActiveInvoice)
+    .reduce(
+      (summary, invoice) => ({
+        invoices: summary.invoices + 1,
+        items: summary.items + Number(invoice.items || 0),
+        total: summary.total + Number(invoice.total || 0),
+        vat: summary.vat + Number(invoice.vat || 0),
+        discount: summary.discount + Number(invoice.discount || 0),
+        grand: summary.grand + Number(invoice.grand || 0)
+      }),
+      { invoices: 0, items: 0, total: 0, vat: 0, discount: 0, grand: 0 }
+    );
 
 export const groupInvoicesByWeek = (invoices) => {
   const weeks = new Map();
 
-  invoices.forEach((invoice) => {
+  invoices.filter(isActiveInvoice).forEach((invoice) => {
     const invoiceDate = new Date(invoice.date);
     if (Number.isNaN(invoiceDate.getTime())) return;
 
@@ -60,5 +65,24 @@ export const groupInvoicesByWeek = (invoices) => {
 
   return Array.from(weeks.entries())
     .sort(([left], [right]) => Number(left.replace("Week ", "")) - Number(right.replace("Week ", "")))
-    .map(([week, entries]) => ({ week, ...summarizeInvoices(entries) }));
+    .map(([week, entries]) => {
+      const daysMap = new Map();
+      entries.forEach((entry) => {
+        const key = toDateKey(entry.date);
+        if (!key) return;
+        daysMap.set(key, [...(daysMap.get(key) || []), entry]);
+      });
+
+      const days = Array.from(daysMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([dateKey, dayEntries]) => {
+          const d = new Date(`${dateKey}T00:00:00`);
+          const label = Number.isNaN(d.getTime())
+            ? dateKey
+            : d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+          return { dateKey, label, ...summarizeInvoices(dayEntries) };
+        });
+
+      return { week, ...summarizeInvoices(entries), days };
+    });
 };

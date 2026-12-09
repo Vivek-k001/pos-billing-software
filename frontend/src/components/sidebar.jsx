@@ -6,9 +6,6 @@ import "./sidebar.css";
 const Sidebar = () => {
   const navigate  = useNavigate();
   const location  = useLocation();
-  const role      = localStorage.getItem("userRole");
-  const username  = localStorage.getItem("username") || "User";
-  const isOwner   = role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [time, setTime] = useState(new Date());
   const [is24Hour, setIs24Hour] = useState(false);
@@ -63,6 +60,7 @@ const Sidebar = () => {
   // Actual logout — only called after user confirms
   const confirmLogout = () => {
     sessionStorage.removeItem("pos-session");
+    sessionStorage.removeItem("pos-invoice-entry-draft");
     localStorage.removeItem("pos-remembered-session");
     localStorage.removeItem("pos-session");
     localStorage.removeItem("isLoggedIn");
@@ -72,8 +70,7 @@ const Sidebar = () => {
     navigate("/");
   };
 
-  // Separate ordered lists per role — no filtering needed
-  const ownerNavItems = [
+  const navItems = [
     { label: "Dashboard",       icon: <LayoutDashboard size={17}/>, path: "/dashboard"      },
     { label: "Products",        icon: <Package size={17}/>,          path: "/products"       },
     { label: "Invoice Entry",   icon: <FileText size={17}/>,        path: "/invoice"        },
@@ -81,19 +78,6 @@ const Sidebar = () => {
     { label: "Daily Report",    icon: <BarChart2 size={17}/>,       path: "/daily-report"   },
     { label: "Monthly Report",  icon: <BarChart3 size={17}/>,       path: "/monthly-report" },
   ];
-
-  // Staff Module (Temporarily Disabled)
-  // TODO: Re-enable if Staff functionality is needed in the future.
-  /*
-  const staffNavItems = [
-    { label: "Invoice Entry",   icon: <FileText size={17}/>,        path: "/invoice"        },
-    { label: "Invoice History", icon: <History size={17}/>,         path: "/invoices"       },
-    { label: "Daily Report",    icon: <BarChart2 size={17}/>,       path: "/daily-report"   },
-  ];
-  */
-
-  // const navItems = isOwner ? ownerNavItems : staffNavItems;
-  const navItems = ownerNavItems;
 
   const handleNav = (path) => {
     navigate(path);
@@ -131,12 +115,6 @@ const Sidebar = () => {
             <span className="sb-brand-sub">Point of Sale</span>
           </div>
         </div>
-
-        {/* Staff Module (Temporarily Disabled) */}
-        {/* <div className={`sb-role-badge ${isOwner ? "admin" : "staff"}`}>
-          {isOwner ? "👑 Admin" : "👤 Staff"} — {username}
-        </div> */}
-
 
         <nav className="sb-nav">
           {navItems.map((item) => (

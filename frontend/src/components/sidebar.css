@@ -75,7 +75,6 @@
   padding: 7px 12px; border-radius: 8px; margin-bottom: 10px;
 }
 .sb-role-badge.owner { background: #fff0f2; color: #c00026; border: 1px solid #f5c0c8; }
-.sb-role-badge.staff { background: #f0f4ff; color: #3a5fd9; border: 1px solid #c5d0f5; }
 
 /* Nav */
 .sb-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }

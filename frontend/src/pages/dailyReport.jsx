@@ -54,22 +54,27 @@ const DailyReport = ({ invoices = [] }) => {
                 </tr>
               </thead>
               <tbody>
-                {dailyInvoices.map((invoice) => (
-                  <tr key={invoice.id}>
-                    <td style={{ fontWeight: 600, color: "#c00026" }}>{invoice.invNo}</td>
-                    <td>{invoice.customer}</td>
-                    <td>AED {invoice.total.toFixed(2)}</td>
-                    <td>AED {invoice.vat.toFixed(2)}</td>
-                    <td style={{ fontWeight: 700 }}>AED {invoice.grand.toFixed(2)}</td>
-                    <td>
-                      <span style={{
-                        background: invoice.payment === "Cash" ? "#f0fff6" : "#f0f4ff",
-                        color: invoice.payment === "Cash" ? "#2a7d4f" : "#3a5fd9",
-                        padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600
-                      }}>{invoice.payment}</span>
-                    </td>
-                  </tr>
-                ))}
+                {dailyInvoices.map((invoice) => {
+                  const isVoid = invoice.status === "Voided";
+                  return (
+                    <tr key={invoice.id} style={isVoid ? { opacity: 0.55, textDecoration: "line-through", background: "#fafafa" } : undefined}>
+                      <td style={{ fontWeight: 600, color: isVoid ? "#888" : "#c00026" }}>
+                        {invoice.invNo}{isVoid ? " (VOID)" : ""}
+                      </td>
+                      <td>{invoice.customer}</td>
+                      <td>AED {invoice.total.toFixed(2)}</td>
+                      <td>AED {invoice.vat.toFixed(2)}</td>
+                      <td style={{ fontWeight: 700 }}>AED {invoice.grand.toFixed(2)}</td>
+                      <td>
+                        <span style={{
+                          background: isVoid ? "#f3f4f6" : (invoice.payment === "Cash" ? "#f0fff6" : "#f0f4ff"),
+                          color: isVoid ? "#666" : (invoice.payment === "Cash" ? "#2a7d4f" : "#3a5fd9"),
+                          padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600
+                        }}>{isVoid ? "Voided" : invoice.payment}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {dailyInvoices.length === 0 && (
                   <tr>
                     <td colSpan={6} style={{ textAlign: "center", color: "#999", padding: 18 }}>

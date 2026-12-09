@@ -21,6 +21,7 @@ export const saveSession = (session) => {
 
 export const clearSession = () => {
   sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem("pos-invoice-entry-draft");
   localStorage.removeItem("pos-remembered-session");
   localStorage.removeItem("pos-session");
   localStorage.removeItem("isLoggedIn");
@@ -65,6 +66,7 @@ export const createApi = (session) => {
   return {
     request,
     getProducts: () => request("/products"),
+    getProductHistory: () => request("/products/history"),
     createProduct: (payload) => request("/products", { method: "POST", body: JSON.stringify(payload) }),
     updateProduct: (id, payload) => request(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
     deleteProduct: (id) => request(`/products/${id}`, { method: "DELETE" }),

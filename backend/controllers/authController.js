@@ -23,6 +23,10 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    if (user.role !== "admin") {
+      return res.status(403).json({ message: "Access restricted to Admin accounts only" });
+    }
+
     if (role && user.role !== role) {
       return res.status(403).json({ message: `This account is registered as ${user.role}` });
     }

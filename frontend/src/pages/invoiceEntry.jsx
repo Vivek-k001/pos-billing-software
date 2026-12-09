@@ -1,28 +1,116 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Printer, Save, Trash2, RotateCcw, X, Eye } from "lucide-react";
 import Sidebar from "../components/sidebar";
 import "./dashboard.css";
 
 const EMPTY_ROWS = 13;
+const INVOICE_DRAFT_KEY = "pos-invoice-entry-draft";
 
-const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invoices = [], api }) => {
-  const [invoiceDetails, setInvoiceDetails] = useState({
-    invNo: "", date: new Date().toISOString().split("T")[0],
-    customerName: "", location: "", contactNo: "",
-    brandName: "", model: "", totalCntr: "", contract: "",
-    customerTrn: "", dnNo: "", dnDate: "", srNo: "", srDate: "",
-    lpoNo: "", lpoDate: "", note: "",
-    paymentMethod: "Cash",
-    discount: "", discountType: "flat"
-  });
+const createDefaultInvoiceDetails = () => ({
+  invNo: "",
+  date: new Date().toISOString().split("T")[0],
+  customerName: "",
+  location: "",
+  contactNo: "",
+  brandName: "",
+  model: "",
+  totalCntr: "",
+  contract: "",
+  customerTrn: "",
+  dnNo: "",
+  dnDate: "",
+  srNo: "",
+  srDate: "",
+  lpoNo: "",
+  lpoDate: "",
+  note: "",
+  paymentMethod: "Cash",
+  discount: "",
+  discountType: "flat"
+});
 
-  const [products, setProducts] = useState([
-    { id: 1, productId: "", name: "", quantity: "", price: "", vat: 0, total: 0, vatApplicable: true, vatRate: 5, stock: 0 },
-  ]);
+const createDefaultProductRow = () => ({
+  id: Date.now(),
+  productId: "",
+  name: "",
+  quantity: "",
+  price: "",
+  vat: 0,
+  total: 0,
+  vatApplicable: true,
+  vatRate: 5,
+  stock: 0
+});
+
+const readInvoiceDraft = () => {
+  try {
+    const raw = sessionStorage.getItem(INVOICE_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      invoiceDetails: { ...createDefaultInvoiceDetails(), ...(parsed.invoiceDetails || {}) },
+      products: Array.isArray(parsed.products) && parsed.products.length > 0
+        ? parsed.products
+        : [createDefaultProductRow()]
+    };
+  } catch {
+    return null;
+  }
+};
+
+const clearInvoiceDraft = () => {
+  try {
+    sessionStorage.removeItem(INVOICE_DRAFT_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
+const InvoiceEntry = ({ productsCatalog = [], onCreateInvoice, onRefresh, invoices = [], api }) => {
+  const initialDraft = useMemo(() => readInvoiceDraft(), []);
+
+  const [invoiceDetails, setInvoiceDetails] = useState(
+    () => initialDraft?.invoiceDetails || createDefaultInvoiceDetails()
+  );
+
+  const [products, setProducts] = useState(
+    () => initialDraft?.products || [createDefaultProductRow()]
+  );
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [savedInvoice, setSavedInvoice] = useState(null);
   const [showSavedModal, setShowSavedModal] = useState(false);
+
+  // Persist unsaved draft across page switches until Reset, Save, or Print
+  useEffect(() => {
+    if (savedInvoice) return;
+    try {
+      sessionStorage.setItem(INVOICE_DRAFT_KEY, JSON.stringify({ invoiceDetails, products }));
+    } catch {
+      // Ignore storage quota/access errors
+    }
+  }, [invoiceDetails, products, savedInvoice]);
+
+  // Keep draft stock values synced if user updated product stock on the Products page
+  useEffect(() => {
+    if (!productsCatalog.length) return;
+    setProducts((prev) => {
+      let changed = false;
+      const next = prev.map((row) => {
+        if (!row.productId) return row;
+        const catalogItem = productsCatalog.find((item) => String(item.id) === String(row.productId));
+        if (!catalogItem) return row;
+        const latestStock = Math.max(0, Number(catalogItem.stock) || 0);
+        if (row.stock !== latestStock) {
+          changed = true;
+          return { ...row, stock: latestStock };
+        }
+        return row;
+      });
+      return changed ? next : prev;
+    });
+  }, [productsCatalog]);
 
   // Compile list of unique past customers to support autocompletion
   const uniqueCustomers = useMemo(() => {
@@ -46,6 +134,61 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
   const [showNameSuggestions, setShowNameSuggestions] = useState(false);
   const [showContactSuggestions, setShowContactSuggestions] = useState(false);
   const [activeProductRowId, setActiveProductRowId] = useState(null);
+  const [nameActiveIdx, setNameActiveIdx] = useState(-1);
+  const [contactActiveIdx, setContactActiveIdx] = useState(-1);
+  const [productActiveIdx, setProductActiveIdx] = useState(-1);
+
+  const nameListRef = useRef(null);
+  const contactListRef = useRef(null);
+  const productListRef = useRef(null);
+
+  useEffect(() => {
+    if (nameActiveIdx >= 0) {
+      nameListRef.current?.children[nameActiveIdx]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [nameActiveIdx]);
+
+  useEffect(() => {
+    if (contactActiveIdx >= 0) {
+      contactListRef.current?.children[contactActiveIdx]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [contactActiveIdx]);
+
+  useEffect(() => {
+    if (productActiveIdx >= 0) {
+      productListRef.current?.children[productActiveIdx]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [productActiveIdx]);
+
+  const handleSuggestionKeyDown = (e, items, isOpen, setOpen, activeIdx, setActiveIdx, onSelect) => {
+    if (e.key === "ArrowDown") {
+      if (!items.length) return;
+      e.preventDefault();
+      if (!isOpen) {
+        setOpen(true);
+        setActiveIdx(0);
+      } else {
+        setActiveIdx((prev) => (prev + 1) % items.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      if (!items.length) return;
+      e.preventDefault();
+      if (!isOpen) {
+        setOpen(true);
+        setActiveIdx(items.length - 1);
+      } else {
+        setActiveIdx((prev) => (prev <= 0 ? items.length - 1 : prev - 1));
+      }
+    } else if (e.key === "Enter") {
+      if (isOpen && activeIdx >= 0 && items[activeIdx]) {
+        e.preventDefault();
+        onSelect(items[activeIdx]);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+      setActiveIdx(-1);
+    }
+  };
 
   const nameSuggestions = useMemo(() => {
     const query = invoiceDetails.customerName.trim().toLowerCase();
@@ -73,6 +216,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
     }));
     setShowNameSuggestions(false);
     setShowContactSuggestions(false);
+    setNameActiveIdx(-1);
+    setContactActiveIdx(-1);
   };
 
   const getProductSuggestions = (val) => {
@@ -118,10 +263,13 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
       };
     }));
     setActiveProductRowId(null);
+    setProductActiveIdx(-1);
   };
 
   const handleCustomerNameChange = (e) => {
     const nameValue = e.target.value;
+    setShowNameSuggestions(true);
+    setNameActiveIdx(-1);
     const matchedCustomer = uniqueCustomers.find(
       (c) => c.name.toLowerCase() === nameValue.trim().toLowerCase()
     );
@@ -139,6 +287,8 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
 
   const handleCustomerContactChange = (e) => {
     const contactValue = e.target.value;
+    setShowContactSuggestions(true);
+    setContactActiveIdx(-1);
     const matchedCustomer = uniqueCustomers.find(
       (c) => c.contact && c.contact.trim() === contactValue.trim()
     );
@@ -231,21 +381,21 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
   const getPaymentMethod = () => invoiceDetails.paymentMethod || "Cash";
 
   const resetForm = () => {
-    setInvoiceDetails({
-      invNo: "", date: new Date().toISOString().split("T")[0],
-      customerName: "", location: "", contactNo: "",
-      brandName: "", model: "", totalCntr: "", contract: "",
-      customerTrn: "", dnNo: "", dnDate: "", srNo: "", srDate: "",
-      lpoNo: "", lpoDate: "", note: "",
-      paymentMethod: "Cash",
-      discount: "", discountType: "flat"
-    });
-    setProducts([
-      { id: Date.now(), productId: "", name: "", quantity: "", price: "", vat: 0, total: 0, vatApplicable: true, vatRate: 5, stock: 0 },
-    ]);
+    clearInvoiceDraft();
+    setInvoiceDetails(createDefaultInvoiceDetails());
+    setProducts([createDefaultProductRow()]);
     setMessage("");
     setSavedInvoice(null);
     setShowSavedModal(false);
+  };
+
+  const handlePrintAndReset = () => {
+    const onAfterPrint = () => {
+      window.removeEventListener("afterprint", onAfterPrint);
+      resetForm();
+    };
+    window.addEventListener("afterprint", onAfterPrint, { once: true });
+    window.print();
   };
 
   const saveInvoice = async () => {
@@ -331,6 +481,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
         }
       });
 
+      clearInvoiceDraft();
       setInvoiceDetails((current) => ({
         ...current,
         invNo: saved.invoiceNumber || current.invNo
@@ -379,7 +530,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <button className="btn-secondary" onClick={resetForm}>
               <RotateCcw size={15} /> Reset Form
             </button>
-            <button className="btn-primary" onClick={() => window.print()}>
+            <button className="btn-primary" onClick={handlePrintAndReset}>
               <Printer size={15} /> Print Invoice
             </button>
           </div>
@@ -409,18 +560,57 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               value={invoiceDetails.customerName}
               onChange={handleCustomerNameChange}
               onFocus={() => setShowNameSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowNameSuggestions(false), 200)}
+              onBlur={() => setTimeout(() => { setShowNameSuggestions(false); setNameActiveIdx(-1); }, 200)}
+              onKeyDown={(e) =>
+                handleSuggestionKeyDown(
+                  e,
+                  nameSuggestions,
+                  showNameSuggestions,
+                  setShowNameSuggestions,
+                  nameActiveIdx,
+                  setNameActiveIdx,
+                  selectCustomer
+                )
+              }
               placeholder="Start typing customer name to autocomplete..."
               autoComplete="off"
             />
             {showNameSuggestions && nameSuggestions.length > 0 && (
-              <ul className="suggestions-dropdown" style={{ position: "absolute", zIndex: 10, width: "100%", background: "#fff", border: "1px solid #ccc" }}>
-                {nameSuggestions.map((c, idx) => (
-                  <li key={idx} onMouseDown={() => selectCustomer(c)} style={{ padding: "8px", cursor: "pointer", borderBottom: "1px solid #eee" }}>
-                    <strong>{c.name}</strong>
-                    <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Contact: {c.contact || "N/A"} | Location: {c.location || "N/A"}</span>
-                  </li>
-                ))}
+              <ul
+                ref={nameListRef}
+                className="suggestions-dropdown"
+                style={{
+                  position: "absolute",
+                  zIndex: 20,
+                  width: "100%",
+                  background: "#fff",
+                  border: "1px solid #ddd",
+                  maxHeight: "240px",
+                  overflowY: "auto",
+                  boxShadow: "0 6px 16px rgba(0,0,0,0.12)",
+                  borderRadius: "6px"
+                }}
+              >
+                {nameSuggestions.map((c, idx) => {
+                  const isHighlighted = idx === nameActiveIdx;
+                  return (
+                    <li
+                      key={idx}
+                      onMouseDown={() => selectCustomer(c)}
+                      onMouseEnter={() => setNameActiveIdx(idx)}
+                      style={{
+                        padding: "8px 12px",
+                        cursor: "pointer",
+                        borderBottom: "1px solid #eee",
+                        background: isHighlighted ? "#fff0f2" : "#fff",
+                        borderLeft: isHighlighted ? "3px solid #c00026" : "3px solid transparent"
+                      }}
+                    >
+                      <strong>{c.name}</strong>
+                      <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Contact: {c.contact || "N/A"} | Location: {c.location || "N/A"}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -435,18 +625,57 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               value={invoiceDetails.contactNo}
               onChange={handleCustomerContactChange}
               onFocus={() => setShowContactSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowContactSuggestions(false), 200)}
+              onBlur={() => setTimeout(() => { setShowContactSuggestions(false); setContactActiveIdx(-1); }, 200)}
+              onKeyDown={(e) =>
+                handleSuggestionKeyDown(
+                  e,
+                  contactSuggestions,
+                  showContactSuggestions,
+                  setShowContactSuggestions,
+                  contactActiveIdx,
+                  setContactActiveIdx,
+                  selectCustomer
+                )
+              }
               placeholder="Phone"
               autoComplete="off"
             />
             {showContactSuggestions && contactSuggestions.length > 0 && (
-              <ul className="suggestions-dropdown" style={{ position: "absolute", zIndex: 10, width: "100%", background: "#fff", border: "1px solid #ccc" }}>
-                {contactSuggestions.map((c, idx) => (
-                  <li key={idx} onMouseDown={() => selectCustomer(c)} style={{ padding: "8px", cursor: "pointer", borderBottom: "1px solid #eee" }}>
-                    <strong>{c.contact}</strong>
-                    <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Name: {c.name || "N/A"}</span>
-                  </li>
-                ))}
+              <ul
+                ref={contactListRef}
+                className="suggestions-dropdown"
+                style={{
+                  position: "absolute",
+                  zIndex: 20,
+                  width: "100%",
+                  background: "#fff",
+                  border: "1px solid #ddd",
+                  maxHeight: "240px",
+                  overflowY: "auto",
+                  boxShadow: "0 6px 16px rgba(0,0,0,0.12)",
+                  borderRadius: "6px"
+                }}
+              >
+                {contactSuggestions.map((c, idx) => {
+                  const isHighlighted = idx === contactActiveIdx;
+                  return (
+                    <li
+                      key={idx}
+                      onMouseDown={() => selectCustomer(c)}
+                      onMouseEnter={() => setContactActiveIdx(idx)}
+                      style={{
+                        padding: "8px 12px",
+                        cursor: "pointer",
+                        borderBottom: "1px solid #eee",
+                        background: isHighlighted ? "#fff0f2" : "#fff",
+                        borderLeft: isHighlighted ? "3px solid #c00026" : "3px solid transparent"
+                      }}
+                    >
+                      <strong>{c.contact}</strong>
+                      <span className="suggestion-label" style={{ display: "block", fontSize: "11px", color: "#666" }}>Name: {c.name || "N/A"}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -530,6 +759,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                     : (Number(p.quantity) || 0);
 
                   const isStockExceeded = Boolean(p.productId) && totalUsedAcrossAllRows > catalogStock;
+                  const rowSuggestions = activeProductRowId === p.id ? getProductSuggestions(p.name) : [];
 
                   return (
                     <tr
@@ -543,15 +773,34 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                       <td style={{ position: "relative" }}>
                         <input
                           value={p.name}
-                          onChange={(e) => updateProduct(p.id, "name", e.target.value)}
-                          onFocus={() => setActiveProductRowId(p.id)}
-                          onBlur={() => setTimeout(() => setActiveProductRowId(null), 200)}
+                          onChange={(e) => {
+                            setActiveProductRowId(p.id);
+                            setProductActiveIdx(-1);
+                            updateProduct(p.id, "name", e.target.value);
+                          }}
+                          onFocus={() => {
+                            setActiveProductRowId(p.id);
+                            setProductActiveIdx(-1);
+                          }}
+                          onBlur={() => setTimeout(() => { setActiveProductRowId(null); setProductActiveIdx(-1); }, 200)}
+                          onKeyDown={(e) =>
+                            handleSuggestionKeyDown(
+                              e,
+                              rowSuggestions,
+                              activeProductRowId === p.id,
+                              (open) => setActiveProductRowId(open ? p.id : null),
+                              productActiveIdx,
+                              setProductActiveIdx,
+                              (prod) => selectProduct(p.id, prod)
+                            )
+                          }
                           placeholder="Item description"
                           style={{ minWidth: 120, width: "100%" }}
                           autoComplete="off"
                         />
-                        {activeProductRowId === p.id && getProductSuggestions(p.name).length > 0 && (
+                        {activeProductRowId === p.id && rowSuggestions.length > 0 && (
                           <ul
+                            ref={productListRef}
                             className="suggestions-dropdown"
                             style={{
                               position: "absolute",
@@ -565,21 +814,24 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
                               borderRadius: "6px"
                             }}
                           >
-                            {getProductSuggestions(p.name).map((product) => {
+                            {rowSuggestions.map((product, prodIdx) => {
                               const unitsInOther = getUnitsAlreadyInOtherRows(product.id, p.id);
                               const catStock = Math.max(0, Number(product.stock) || 0);
                               const availStock = Math.max(0, catStock - unitsInOther);
                               const isOutOfStock = availStock <= 0;
+                              const isHighlighted = prodIdx === productActiveIdx;
 
                               return (
                                 <li
                                   key={product.id}
                                   onMouseDown={() => selectProduct(p.id, product)}
+                                  onMouseEnter={() => setProductActiveIdx(prodIdx)}
                                   style={{
                                     padding: "8px 12px",
                                     cursor: "pointer",
                                     borderBottom: "1px solid #eee",
-                                    background: isOutOfStock ? "#fff8f8" : "#fff"
+                                    background: isHighlighted ? "#fff0f2" : (isOutOfStock ? "#fff8f8" : "#fff"),
+                                    borderLeft: isHighlighted ? "3px solid #c00026" : "3px solid transparent"
                                   }}
                                 >
                                   <strong>{product.name}</strong>
@@ -695,7 +947,7 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
             <button className="btn-secondary" onClick={saveInvoice} disabled={isSaving}>
               <Save size={15} /> {isSaving ? "Saving..." : "Save Record"}
             </button>
-            <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print A4</button>
+            <button className="btn-primary" onClick={handlePrintAndReset}><Printer size={15} /> Print A4</button>
           </div>
           {message && (
             <div
@@ -865,11 +1117,11 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
 
       {/* ── SAVED INVOICE SUCCESS MODAL ── */}
       {showSavedModal && savedInvoice && (
-        <div className="modal-overlay print-modal-overlay" onClick={() => setShowSavedModal(false)}>
+        <div className="modal-overlay print-modal-overlay" onClick={resetForm}>
           <div className="modal-content-wrapper" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <div className="modal-header">
               <h3>Invoice Saved</h3>
-              <button className="modal-close-btn" onClick={() => setShowSavedModal(false)}>
+              <button className="modal-close-btn" onClick={resetForm}>
                 <X size={20} />
               </button>
             </div>
@@ -891,10 +1143,17 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
               )}
             </div>
             <div className="modal-footer-actions" style={{ justifyContent: "center", paddingBottom: "28px", borderTop: "none", background: "#fff", display: "flex", gap: "10px" }}>
-              <button className="btn-secondary" onClick={() => setShowSavedModal(false)} style={{ padding: "11px 20px" }}>
+              <button className="btn-secondary" onClick={resetForm} style={{ padding: "11px 20px" }}>
                 Dismiss
               </button>
-              <button className="btn-primary" onClick={() => { setShowSavedModal(false); window.print(); }} style={{ padding: "11px 24px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setShowSavedModal(false);
+                  setTimeout(handlePrintAndReset, 50);
+                }}
+                style={{ padding: "11px 24px", display: "flex", alignItems: "center", gap: "8px" }}
+              >
                 <Printer size={16} /> Print Invoice
               </button>
             </div>
@@ -905,4 +1164,4 @@ const StaffDashboard = ({ productsCatalog = [], onCreateInvoice, onRefresh, invo
   );
 };
 
-export default StaffDashboard;
+export default InvoiceEntry;

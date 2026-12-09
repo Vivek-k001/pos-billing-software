@@ -2,7 +2,8 @@ const { db } = require("../config/db");
 const { calculateInvoice } = require("../utils/calc");
 const fs = require("fs");
 const path = require("path");
-const { backupInvoiceToExcel } = require("../services/excelBackup");
+const { backupInvoiceToExcel, markInvoiceVoidedInExcel } = require("../services/excelBackup");
+const { queuePdfBackup } = require("../services/pdfBackup");
 
 const addMonths = (date, months) => {
   const warrantyUntil = new Date(date);
@@ -223,6 +224,10 @@ exports.createInvoice = async (req, res) => {
       qty:           totalQty,
       grandTotal:    invoice.grandTotal,
     });
+    // Regenerate yearly PDF report (save-first + atomic replace, fire-and-forget)
+    queuePdfBackup(invoice.date).catch((pdfErr) => {
+      console.error("[PdfBackup] Async create trigger failed:", pdfErr.message);
+    });
     // ────────────────────────────────────────────────────────────────────────
 
     // In parallel, seed the helper customer directory if it doesn't already contain this customer name
@@ -290,6 +295,10 @@ exports.voidInvoice = async (req, res) => {
 
   try {
     const invoice = transaction();
+    markInvoiceVoidedInExcel({ date: invoice.date, invoiceNumber: invoice.invoiceNumber });
+    queuePdfBackup(invoice.date).catch((pdfErr) => {
+      console.error("[PdfBackup] Async void trigger failed:", pdfErr.message);
+    });
     res.json({ message: "Invoice voided successfully", invoice });
   } catch (err) {
     res.status(500).json({ message: err.message });

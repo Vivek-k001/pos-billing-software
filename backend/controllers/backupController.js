@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { db } = require("../config/db");
+const { queuePdfBackup } = require("../services/pdfBackup");
 
 // ── Settings Endpoints ──
 
@@ -56,6 +57,11 @@ exports.updateSettings = async (req, res) => {
     );
 
     const updated = db.prepare("SELECT * FROM settings WHERE id = ?").get(existing.id);
+    if (onedrivePath !== undefined && onedrivePath !== existing.onedrivePath) {
+      queuePdfBackup(new Date()).catch((pdfErr) => {
+        console.error("[PdfBackup] Settings update trigger failed:", pdfErr.message);
+      });
+    }
     res.json({
       ...updated,
       autoBackupEnabled: Boolean(updated.autoBackupEnabled)
@@ -116,6 +122,10 @@ exports.restoreLocalBackup = async (req, res) => {
     if (fs.existsSync(uploadedPath)) {
       fs.unlinkSync(uploadedPath);
     }
+
+    queuePdfBackup(new Date()).catch((pdfErr) => {
+      console.error("[PdfBackup] Restore trigger failed:", pdfErr.message);
+    });
 
     res.json({ message: "Database successfully restored from local file!" });
   } catch (err) {

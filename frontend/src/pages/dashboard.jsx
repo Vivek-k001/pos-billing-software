@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Sidebar from "../components/sidebar";
-import { groupInvoicesByWeek, getTodayKey, normalizeInvoice, summarizeInvoices, toDateKey, toMonthKey } from "../utils/reports";
+import { groupInvoicesByWeek, getTodayKey, isActiveInvoice, normalizeInvoice, summarizeInvoices, toDateKey, toMonthKey } from "../utils/reports";
 import "./dashboard.css";
 import "./dashboard-analytics.css";
 
@@ -27,9 +28,9 @@ const DonutChart = ({ segments, size = 180, stroke = 32, children }) => {
             fill="none"
             stroke={segment.color}
             strokeWidth={stroke}
-            strokeDasharray={`${dash} ${circumference - dash}`}
+            strokeDasharray={`${dash} ${Math.max(circumference - dash, 0)}`}
             strokeDashoffset={(-offset * circumference) / 100}
-            strokeLinecap="round"
+            strokeLinecap={segments.length <= 1 ? "round" : "butt"}
             style={{ transition: "stroke-dasharray 0.6s ease" }}
           />
         );
@@ -53,27 +54,70 @@ const DonutChart = ({ segments, size = 180, stroke = 32, children }) => {
   );
 };
 
+const formatCompactAed = (value) => {
+  const num = Number(value) || 0;
+  if (num === 0) return "0";
+  if (num >= 100000) return `${(num / 1000).toFixed(0)}k`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return num.toFixed(0);
+};
+
 const BarChart = ({ data, color = "#c00026" }) => {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
   const max = Math.max(...data.map((entry) => entry.value), 1);
 
   return (
-    <div className="bar-chart">
-      {data.map((entry, index) => (
-        <div key={entry.label} className="bar-item">
-          <div className="bar-wrap">
+    <div className="bar-chart-grid-shell">
+      {/* Background horizontal & vertical gridlines */}
+      <div className="bar-grid-lines" aria-hidden="true">
+        <div className="bar-grid-row" />
+        <div className="bar-grid-row" />
+        <div className="bar-grid-row" />
+        <div className="bar-grid-row" />
+      </div>
+
+      <div className="bar-chart">
+        {data.map((entry, index) => {
+          const pct = entry.value > 0 ? Math.max((entry.value / max) * 100, 4) : 0;
+          const isHovered = hoveredIdx === index;
+
+          return (
             <div
-              className="bar-fill"
-              style={{
-                height: `${(entry.value / max) * 100}%`,
-                background: color,
-                opacity: 0.7 + (index / Math.max(data.length, 1)) * 0.3
-              }}
-            />
-          </div>
-          <div className="bar-label">{entry.label}</div>
-          <div className="bar-value">AED {entry.value.toLocaleString()}</div>
-        </div>
-      ))}
+              key={entry.label}
+              className={`bar-item ${entry.isCurrent ? "is-current" : ""}`}
+              onMouseEnter={() => setHoveredIdx(index)}
+              onMouseLeave={() => setHoveredIdx(null)}
+            >
+              <div className="bar-wrap">
+                {isHovered && (
+                  <div className="bar-tooltip">
+                    <div className="bar-tooltip-title">{entry.fullLabel || entry.label}</div>
+                    <div className="bar-tooltip-val">AED {Number(entry.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                    {entry.invoices !== undefined && (
+                      <div className="bar-tooltip-sub">{entry.invoices} invoice{entry.invoices === 1 ? "" : "s"}</div>
+                    )}
+                  </div>
+                )}
+                <div
+                  className={`bar-fill ${entry.value <= 0 ? "is-empty" : ""}`}
+                  style={{
+                    height: `${pct}%`,
+                    background: entry.value > 0
+                      ? (entry.isCurrent
+                        ? `linear-gradient(180deg, #e01a42 0%, ${color} 100%)`
+                        : "linear-gradient(180deg, #e76883 0%, #c93252 100%)")
+                      : "transparent",
+                  }}
+                />
+              </div>
+              <div className="bar-label">{entry.label}</div>
+              <div className={`bar-value ${entry.value <= 0 ? "is-zero" : ""}`}>
+                {entry.value > 0 ? formatCompactAed(entry.value) : "—"}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -417,23 +461,107 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
     day: "numeric"
   });
 
+  const [revenueBarMode, setRevenueBarMode] = useState("monthly"); // "monthly" | "weekly"
+
   const normalizedInvoices = invoices.map(normalizeInvoice);
   const todayInvoices = normalizedInvoices.filter((invoice) => toDateKey(invoice.date) === getTodayKey());
-  const monthKey = toMonthKey(new Date());
+  const activeTodayInvoices = todayInvoices.filter(isActiveInvoice);
+  const now = new Date();
+  const monthKey = toMonthKey(now);
   const monthlyInvoices = normalizedInvoices.filter((invoice) => toMonthKey(invoice.date) === monthKey);
 
   // These summaries feed every stat, chart, and table from the same live invoice data.
   const daySummary = summarizeInvoices(todayInvoices);
   const monthlySummary = summarizeInvoices(monthlyInvoices);
   const monthlyWeeks = groupInvoicesByWeek(monthlyInvoices);
-  const cashAmount = todayInvoices
-    .filter((invoice) => invoice.payment === "Cash")
-    .reduce((sum, invoice) => sum + invoice.grand, 0);
-  const chequeAmount = todayInvoices
-    .filter((invoice) => invoice.payment === "Cheque")
-    .reduce((sum, invoice) => sum + invoice.grand, 0);
-  const cashPct = daySummary.grand ? Math.round((cashAmount / daySummary.grand) * 100) : 0;
-  const chequePct = daySummary.grand ? Math.max(100 - cashPct, 0) : 0;
+
+  // Payment split across all 4 supported payment methods
+  const paymentMeta = [
+    { key: "Cash",          color: "#c00026" },
+    { key: "Cheque",        color: "#e07090" },
+    { key: "Card",          color: "#3a5fd9" },
+    { key: "Bank Transfer", color: "#2a7d4f" },
+  ];
+  const rawPaymentBreakdown = paymentMeta.map((pm) => {
+    const amount = activeTodayInvoices
+      .filter((invoice) => (invoice.payment || "Cash") === pm.key)
+      .reduce((sum, invoice) => sum + invoice.grand, 0);
+    const exactPct = daySummary.grand ? (amount / daySummary.grand) * 100 : 0;
+    return { ...pm, amount, exactPct };
+  });
+
+  // Ensure displayed integer percentages always sum to 100% when today has sales
+  const paymentBreakdown = (() => {
+    const nonZeroIndices = rawPaymentBreakdown
+      .map((pm, idx) => (pm.amount > 0 ? idx : -1))
+      .filter((idx) => idx !== -1);
+
+    if (nonZeroIndices.length === 0 || !daySummary.grand) {
+      return rawPaymentBreakdown.map((pm) => ({ ...pm, pct: 0 }));
+    }
+
+    const floored = rawPaymentBreakdown.map((pm) => Math.floor(pm.exactPct));
+    let remainder = 100 - floored.reduce((sum, val) => sum + val, 0);
+
+    // Distribute remaining percentage points to the largest fractional parts
+    const byFraction = [...nonZeroIndices].sort(
+      (a, b) => (rawPaymentBreakdown[b].exactPct - floored[b]) - (rawPaymentBreakdown[a].exactPct - floored[a])
+    );
+    for (let i = 0; i < remainder; i++) {
+      floored[byFraction[i % byFraction.length]] += 1;
+    }
+
+    return rawPaymentBreakdown.map((pm, idx) => ({ ...pm, pct: floored[idx] }));
+  })();
+
+  const activePaymentBreakdown = paymentBreakdown.filter(
+    (pm) => pm.amount > 0 || pm.key === "Cash" || pm.key === "Cheque"
+  );
+
+  // Last 6 calendar months data for Monthly Revenue Bars
+  const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const last6MonthsData = Array.from({ length: 6 }, (_, idx) => {
+    const offset = 5 - idx;
+    const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = toMonthKey(d);
+    const matches = normalizedInvoices.filter((inv) => toMonthKey(inv.date) === key);
+    const summary = summarizeInvoices(matches);
+    return {
+      key,
+      label: SHORT_MONTHS[d.getMonth()],
+      fullLabel: `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`,
+      value: summary.grand,
+      vat: summary.vat,
+      invoices: summary.invoices,
+      isCurrent: offset === 0,
+    };
+  });
+  const sixMonthTotals = last6MonthsData.reduce(
+    (acc, m) => ({ grand: acc.grand + m.value, vat: acc.vat + m.vat }),
+    { grand: 0, vat: 0 }
+  );
+
+  // All weeks in the current month (Wk 1 .. Wk 4/5) for Weekly Revenue Bars
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const totalWeeksInMonth = Math.ceil(daysInMonth / 7);
+  const currentWeekNum = Math.ceil(now.getDate() / 7);
+  const weekMap = new Map(monthlyWeeks.map((w) => [w.week, w]));
+  const weeklyBarsData = Array.from({ length: totalWeeksInMonth }, (_, idx) => {
+    const wkNum = idx + 1;
+    const weekName = `Week ${wkNum}`;
+    const entry = weekMap.get(weekName);
+    return {
+      label: `Wk ${wkNum}`,
+      fullLabel: `${weekName} (${SHORT_MONTHS[now.getMonth()]})`,
+      value: entry ? entry.grand : 0,
+      invoices: entry ? entry.invoices : 0,
+      isCurrent: wkNum === currentWeekNum,
+    };
+  });
+
+  const toggleRevenueBarMode = () => {
+    setRevenueBarMode((prev) => (prev === "monthly" ? "weekly" : "monthly"));
+  };
 
   const weekPercents = monthlyWeeks.map((week, index) => {
     if (!monthlySummary.grand) return 0;
@@ -505,30 +633,24 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
               <DonutChart
                 size={180}
                 stroke={30}
-                segments={[
-                  { pct: cashPct, color: "#c00026" },
-                  { pct: chequePct, color: "#edb9c7" }
-                ]}
+                segments={paymentBreakdown
+                  .filter((pm) => pm.exactPct > 0)
+                  .map((pm) => ({ pct: pm.exactPct, color: pm.color }))}
               >
-                <div style={{ fontWeight: 700, fontSize: 22, color: "#c00026", lineHeight: 1 }}>{todayInvoices.length}</div>
+                <div style={{ fontWeight: 700, fontSize: 22, color: "#c00026", lineHeight: 1 }}>{activeTodayInvoices.length}</div>
                 <div style={{ fontSize: 11, color: "#999", marginTop: 2 }}>Invoices</div>
               </DonutChart>
 
               <div className="da-legend">
-                <div className="da-legend-item">
-                  <span className="da-dot" style={{ background: "#c00026" }} />
-                  <div>
-                    <div className="da-leg-label">Cash</div>
-                    <div className="da-leg-val">AED {cashAmount.toFixed(2)} <em>({cashPct}%)</em></div>
+                {activePaymentBreakdown.map((pm) => (
+                  <div key={pm.key} className="da-legend-item">
+                    <span className="da-dot" style={{ background: pm.color }} />
+                    <div>
+                      <div className="da-leg-label">{pm.key}</div>
+                      <div className="da-leg-val">AED {pm.amount.toFixed(2)} <em>({pm.pct}%)</em></div>
+                    </div>
                   </div>
-                </div>
-                <div className="da-legend-item">
-                  <span className="da-dot" style={{ background: "#edb9c7" }} />
-                  <div>
-                    <div className="da-leg-label">Cheque</div>
-                    <div className="da-leg-val">AED {chequeAmount.toFixed(2)} <em>({chequePct}%)</em></div>
-                  </div>
-                </div>
+                ))}
                 <div className="da-legend-item">
                   <span className="da-dot" style={{ background: "#f5f0ff" }} />
                   <div>
@@ -577,20 +699,55 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
           </div>
 
           <div className="da-chart-card da-bar-card">
-            <div className="da-chart-title">
-              Monthly Revenue Bars
-              <span className="da-chart-sub">Week-by-week breakdown</span>
+            <div className="da-bar-header">
+              <div className="da-chart-title" style={{ marginBottom: 0 }}>
+                {revenueBarMode === "monthly" ? "Monthly Revenue Bars" : "Weekly Revenue Bars"}
+                <span className="da-chart-sub">
+                  {revenueBarMode === "monthly"
+                    ? "Last 6 months comparison"
+                    : `Week-by-week (${SHORT_MONTHS[now.getMonth()]} ${now.getFullYear()})`}
+                </span>
+              </div>
+              <div className="da-bar-switcher">
+                <button
+                  type="button"
+                  className="da-switch-btn"
+                  onClick={toggleRevenueBarMode}
+                  title="Switch between Monthly and Weekly bars"
+                  aria-label="Previous chart view"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <span className="da-switch-label" onClick={toggleRevenueBarMode}>
+                  {revenueBarMode === "monthly" ? "Monthly" : "Weekly"}
+                </span>
+                <button
+                  type="button"
+                  className="da-switch-btn"
+                  onClick={toggleRevenueBarMode}
+                  title="Switch between Monthly and Weekly bars"
+                  aria-label="Next chart view"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
             </div>
             <BarChart
-              data={(monthlyWeeks.length ? monthlyWeeks : [{ week: "Week 1", grand: 0 }]).map((week) => ({
-                label: week.week,
-                value: week.grand
-              }))}
+              data={revenueBarMode === "monthly" ? last6MonthsData : weeklyBarsData}
               color="#c00026"
             />
             <div className="da-bar-total">
-              Total: <strong>AED {monthlySummary.grand.toLocaleString()}</strong>
-              &nbsp;-&nbsp; VAT: <strong>AED {monthlySummary.vat.toFixed(2)}</strong>
+              {revenueBarMode === "monthly" ? (
+                <>
+                  6-Mo Total: <strong>AED {sixMonthTotals.grand.toLocaleString()}</strong>
+                  &nbsp;-&nbsp; VAT: <strong>AED {sixMonthTotals.vat.toFixed(2)}</strong>
+                </>
+              ) : (
+                <>
+                  {SHORT_MONTHS[now.getMonth()]} Total: <strong>AED {monthlySummary.grand.toLocaleString()}</strong>
+                  &nbsp;-&nbsp; VAT: <strong>AED {monthlySummary.vat.toFixed(2)}</strong>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -614,26 +771,31 @@ const Dashboard = ({ products = [], invoices = [], api }) => {
                 </tr>
               </thead>
               <tbody>
-                {todayInvoices.map((invoice) => (
-                  <tr key={invoice.id}>
-                    <td style={{ fontWeight: 600, color: "#c00026" }}>{invoice.invNo}</td>
-                    <td>{invoice.customer}</td>
-                    <td style={{ textAlign: "center" }}>{invoice.items}</td>
-                    <td>AED {invoice.total.toFixed(2)}</td>
-                    <td>AED {invoice.vat.toFixed(2)}</td>
-                    <td style={{ fontWeight: 700 }}>AED {invoice.grand.toFixed(2)}</td>
-                    <td>
-                      <span style={{
-                        background: invoice.payment === "Cash" ? "#f0fff6" : "#f0f4ff",
-                        color: invoice.payment === "Cash" ? "#2a7d4f" : "#3a5fd9",
-                        padding: "3px 10px",
-                        borderRadius: 20,
-                        fontSize: 12,
-                        fontWeight: 600
-                      }}>{invoice.payment}</span>
-                    </td>
-                  </tr>
-                ))}
+                {todayInvoices.map((invoice) => {
+                  const isVoid = invoice.status === "Voided";
+                  return (
+                    <tr key={invoice.id} style={isVoid ? { opacity: 0.55, textDecoration: "line-through", background: "#fafafa" } : undefined}>
+                      <td style={{ fontWeight: 600, color: isVoid ? "#888" : "#c00026" }}>
+                        {invoice.invNo}{isVoid ? " (VOID)" : ""}
+                      </td>
+                      <td>{invoice.customer}</td>
+                      <td style={{ textAlign: "center" }}>{invoice.items}</td>
+                      <td>AED {invoice.total.toFixed(2)}</td>
+                      <td>AED {invoice.vat.toFixed(2)}</td>
+                      <td style={{ fontWeight: 700 }}>AED {invoice.grand.toFixed(2)}</td>
+                      <td>
+                        <span style={{
+                          background: isVoid ? "#f3f4f6" : (invoice.payment === "Cash" ? "#f0fff6" : "#f0f4ff"),
+                          color: isVoid ? "#666" : (invoice.payment === "Cash" ? "#2a7d4f" : "#3a5fd9"),
+                          padding: "3px 10px",
+                          borderRadius: 20,
+                          fontSize: 12,
+                          fontWeight: 600
+                        }}>{isVoid ? "Voided" : invoice.payment}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {todayInvoices.length === 0 && (
                   <tr>
                     <td colSpan={7} style={{ textAlign: "center", color: "#999", padding: 18 }}>

@@ -30,11 +30,11 @@ db.pragma("foreign_keys = ON");
 
 // Initialize Schema
 const initSchema = () => {
-  // Migration for changing check constraint from 'owner' to 'admin'
+  // Migration for changing users table to single-role ('admin'-only)
   try {
     const userTableDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
-    if (userTableDef && userTableDef.sql && userTableDef.sql.includes("'owner'")) {
-      console.log("[DB] Migrating table 'users' CHECK constraint from 'owner' to 'admin'...");
+    if (userTableDef && userTableDef.sql && (userTableDef.sql.includes("'owner'") || userTableDef.sql.includes("'staff'"))) {
+      console.log("[DB] Migrating table 'users' to single-role ('admin') schema...");
 
       const runMigration = db.transaction(() => {
         db.prepare("ALTER TABLE users RENAME TO _users_old").run();
@@ -45,7 +45,7 @@ const initSchema = () => {
             name TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE,
             password TEXT NOT NULL,
-            role TEXT CHECK(role IN ('admin', 'staff')) DEFAULT 'staff',
+            role TEXT CHECK(role IN ('admin')) DEFAULT 'admin',
             createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
             updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
           )
@@ -59,16 +59,17 @@ const initSchema = () => {
                  CASE WHEN role = 'owner' THEN 'admin' ELSE role END,
                  createdAt, updatedAt
           FROM _users_old
+          WHERE role != 'staff'
         `).run();
 
         db.prepare("DROP TABLE _users_old").run();
       });
 
       runMigration();
-      console.log("[DB] Table 'users' CHECK constraint migration complete.");
+      console.log("[DB] Table 'users' single-role ('admin') migration complete.");
     }
   } catch (err) {
-    console.error("[DB] Table 'users' CHECK constraint migration failed:", err.message);
+    console.error("[DB] Table 'users' migration failed:", err.message);
   }
 
   // 1. Users Table
@@ -78,7 +79,7 @@ const initSchema = () => {
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password TEXT NOT NULL,
-      role TEXT CHECK(role IN ('admin', 'staff')) DEFAULT 'staff',
+      role TEXT CHECK(role IN ('admin')) DEFAULT 'admin',
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
     )
@@ -119,6 +120,45 @@ const initSchema = () => {
     }
   } catch (err) {
     console.error("[DB] Negative stock self-healing check failed:", err.message);
+  }
+
+  // 2b. Product & Stock Addition History Table
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS product_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      productId INTEGER,
+      productName TEXT NOT NULL,
+      sku TEXT DEFAULT '',
+      action TEXT NOT NULL,
+      qtyAdded INTEGER NOT NULL DEFAULT 0,
+      previousStock INTEGER NOT NULL DEFAULT 0,
+      newStock INTEGER NOT NULL DEFAULT 0,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+
+  // Backfill initial product entries once if product_history is empty and products already exist
+  try {
+    const historyCount = db.prepare("SELECT count(*) as count FROM product_history").get();
+    if (historyCount.count === 0) {
+      const existingProducts = db.prepare("SELECT id, name, sku, stock, maxStock, createdAt FROM products ORDER BY id ASC").all();
+      if (existingProducts.length > 0) {
+        const insertHistory = db.prepare(`
+          INSERT INTO product_history (productId, productName, sku, action, qtyAdded, previousStock, newStock, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        const backfillTx = db.transaction(() => {
+          for (const p of existingProducts) {
+            const initialQty = Math.max(0, Number(p.maxStock) > 0 ? Number(p.maxStock) : (Number(p.stock) || 0));
+            insertHistory.run(p.id, p.name, p.sku || "", "New Product", initialQty, 0, initialQty, p.createdAt);
+          }
+        });
+        backfillTx();
+        console.log(`[DB] Backfilled ${existingProducts.length} existing product(s) into product_history`);
+      }
+    }
+  } catch (histErr) {
+    console.error("[DB] Product history backfill warning:", histErr.message);
   }
 
   // 3. Customers Table
@@ -225,15 +265,24 @@ const initSchema = () => {
     console.error("[DB] Role migration warning:", migErr.message);
   }
 
-  // Seed default Users if none exist
+  // Remove any legacy staff users (single-admin POS)
+  try {
+    const deletedStaff = db.prepare("DELETE FROM users WHERE role = 'staff' OR email = 'staff@pos.com'").run();
+    if (deletedStaff.changes > 0) {
+      console.log(`[DB] Removed ${deletedStaff.changes} legacy staff user(s)`);
+    }
+  } catch (staffErr) {
+    console.error("[DB] Staff user cleanup warning:", staffErr.message);
+  }
+
+  // Seed default Admin user if none exist
   const userCount = db.prepare("SELECT count(*) as count FROM users").get();
   if (userCount.count === 0) {
-    console.log("Seeding default users...");
+    console.log("Seeding default admin user...");
     const insertUser = db.prepare(
       "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)"
     );
     insertUser.run("Admin", "admin@pos.com", hashPassword("admin123"), "admin");
-    insertUser.run("Billing Staff", "staff@pos.com", hashPassword("staff123"), "staff");
     console.log("Seeding complete.");
   }
 

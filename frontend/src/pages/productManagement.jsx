@@ -2,9 +2,25 @@ import React, { useEffect, useState, useMemo } from "react";
 import Sidebar from "../components/sidebar";
 import { createApi, readSession } from "../api/client";
 import "./productManagement.css";
-import { Plus, Edit2, Trash2, X, Search, Package, AlertTriangle, XCircle, Wallet, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Edit2, Trash2, X, Search, Package, AlertTriangle, XCircle, Wallet, ChevronLeft, ChevronRight, History } from "lucide-react";
 
-const ProductManagement = () => {
+const parseSqliteDate = (dateValue) => {
+  if (!dateValue) return null;
+  let parsedString = dateValue;
+  if (typeof dateValue === "string" && !dateValue.includes("Z") && !dateValue.includes("T")) {
+    // SQLite CURRENT_TIMESTAMP returns "YYYY-MM-DD HH:MM:SS" in UTC.
+    parsedString = dateValue.replace(" ", "T") + "Z";
+  }
+  const d = new Date(parsedString);
+  return isNaN(d.getTime()) ? null : d;
+};
+
+const toLocalDateKey = (dateObj) => {
+  if (!dateObj || isNaN(dateObj.getTime())) return "";
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
+};
+
+const ProductManagement = ({ onRefresh }) => {
   const session = readSession();
   const api = useMemo(() => (session ? createApi(session) : null), [session?.token]);
   
@@ -19,6 +35,14 @@ const ProductManagement = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
 
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyDate, setHistoryDate] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
+
   const [formData, setFormData] = useState({
     name: "",
     sku: "",
@@ -31,16 +55,8 @@ const ProductManagement = () => {
 
   const timeAgo = (dateValue) => {
     if (!dateValue) return "Just now";
-    
-    let parsedString = dateValue;
-    if (typeof dateValue === "string" && !dateValue.includes("Z") && !dateValue.includes("T")) {
-      // SQLite CURRENT_TIMESTAMP returns "YYYY-MM-DD HH:MM:SS" in UTC.
-      // We must append "Z" so the browser parses it as UTC time, not local time.
-      parsedString = dateValue.replace(" ", "T") + "Z";
-    }
-
-    let d = new Date(parsedString);
-    if (isNaN(d.getTime())) return "Unknown";
+    const d = parseSqliteDate(dateValue);
+    if (!d) return "Unknown";
 
     const seconds = Math.floor((new Date() - d) / 1000);
     // If it's a tiny bit negative due to clock skew, say Just now
@@ -132,6 +148,67 @@ const ProductManagement = () => {
     loadProducts();
   }, []);
 
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historySearch, historyDate]);
+
+  const openHistoryModal = async () => {
+    setShowHistoryModal(true);
+    setHistoryError("");
+    setHistoryPage(1);
+    if (!api) return;
+    setHistoryLoading(true);
+    try {
+      const data = await api.getProductHistory();
+      setHistoryItems(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setHistoryError(err.message || "Failed to load product history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const filteredHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return historyItems.filter((item) => {
+      const matchesSearch =
+        !q ||
+        (item.productName && item.productName.toLowerCase().includes(q)) ||
+        (item.sku && item.sku.toLowerCase().includes(q));
+      const d = parseSqliteDate(item.createdAt);
+      const matchesDate = !historyDate || (d && toLocalDateKey(d) === historyDate);
+      return matchesSearch && matchesDate;
+    });
+  }, [historyItems, historySearch, historyDate]);
+
+  const historySummary = useMemo(() => {
+    let newProducts = 0;
+    let totalQtyAdded = 0;
+    filteredHistory.forEach((item) => {
+      if (item.action === "New Product") newProducts += 1;
+      if ((item.action === "New Product" || item.action === "Stock Added") && Number(item.qtyAdded) > 0) {
+        totalQtyAdded += Number(item.qtyAdded);
+      }
+    });
+    return { totalEntries: filteredHistory.length, newProducts, totalQtyAdded };
+  }, [filteredHistory]);
+
+  const historyTotalPages = Math.ceil(filteredHistory.length / PAGE_SIZE) || 1;
+  const safeHistoryPage = Math.min(Math.max(1, historyPage), historyTotalPages);
+  const historyStartIdx = (safeHistoryPage - 1) * PAGE_SIZE;
+  const paginatedHistory = filteredHistory.slice(historyStartIdx, historyStartIdx + PAGE_SIZE);
+  const historyStartCount = filteredHistory.length === 0 ? 0 : historyStartIdx + 1;
+  const historyEndCount = Math.min(safeHistoryPage * PAGE_SIZE, filteredHistory.length);
+
+  const formatHistoryDate = (dateValue) => {
+    const d = parseSqliteDate(dateValue);
+    if (!d) return { dateStr: "Unknown", timeStr: "—" };
+    return {
+      dateStr: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      timeStr: d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
+    };
+  };
+
   // Handle form input
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -181,6 +258,7 @@ const ProductManagement = () => {
       resetForm();
       setShowModal(false);
       await loadProducts();
+      await onRefresh?.();
     } catch (err) {
       setError(err.message || "Failed to save product");
     } finally {
@@ -212,6 +290,7 @@ const ProductManagement = () => {
       await api.deleteProduct(id);
       setDeleteConfirm(null);
       await loadProducts();
+      await onRefresh?.();
     } catch (err) {
       setError(err.message || "Failed to delete product");
     } finally {
@@ -385,6 +464,16 @@ const ProductManagement = () => {
                   aria-label="Next page"
                 >
                   <ChevronRight size={16} />
+                </button>
+                <span className="toolbar-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="pagination-btn history-trigger-btn"
+                  onClick={openHistoryModal}
+                  title="Product & Stock Addition History"
+                  aria-label="Product & Stock Addition History"
+                >
+                  <History size={16} />
                 </button>
               </div>
             </div>
@@ -626,6 +715,205 @@ const ProductManagement = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Product & Stock Addition History Modal */}
+      {showHistoryModal && (
+        <div className="modal-overlay" onClick={() => setShowHistoryModal(false)}>
+          <div className="modal history-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header history-modal-header">
+              <div className="history-title-group">
+                <div className="history-title-icon">
+                  <History size={20} />
+                </div>
+                <div>
+                  <h3>Product &amp; Stock Addition History</h3>
+                  <p className="history-subtitle">Track exact date, time, and quantity added to inventory</p>
+                </div>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setShowHistoryModal(false)} aria-label="Close history">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="history-modal-body">
+              {/* Summary Strip */}
+              <div className="history-summary-grid">
+                <div className="history-summary-card">
+                  <span className="history-summary-label">Total Entries</span>
+                  <span className="history-summary-value">{historySummary.totalEntries}</span>
+                </div>
+                <div className="history-summary-card">
+                  <span className="history-summary-label">New Products</span>
+                  <span className="history-summary-value crimson">{historySummary.newProducts}</span>
+                </div>
+                <div className="history-summary-card">
+                  <span className="history-summary-label">Total Qty Added</span>
+                  <span className="history-summary-value emerald">+{historySummary.totalQtyAdded}</span>
+                </div>
+              </div>
+
+              {/* Search & Date Filter Bar */}
+              <div className="history-filters-row">
+                <div className="search-box history-search-box">
+                  <Search className="search-icon" size={16} />
+                  <input
+                    type="text"
+                    placeholder="Filter by product name or SKU..."
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                  />
+                </div>
+                <div className="history-date-controls">
+                  <input
+                    type="date"
+                    value={historyDate}
+                    onChange={(e) => setHistoryDate(e.target.value)}
+                    className="history-date-input"
+                    aria-label="Filter by date"
+                  />
+                  <button
+                    type="button"
+                    className={`history-chip-btn ${historyDate === toLocalDateKey(new Date()) ? "active" : ""}`}
+                    onClick={() => {
+                      const today = toLocalDateKey(new Date());
+                      setHistoryDate((prev) => (prev === today ? "" : today));
+                    }}
+                  >
+                    Today
+                  </button>
+                  {(historySearch || historyDate) && (
+                    <button
+                      type="button"
+                      className="history-chip-btn clear"
+                      onClick={() => { setHistorySearch(""); setHistoryDate(""); }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {historyError && (
+                <div className="error-banner" style={{ marginBottom: "14px" }}>
+                  <span>{historyError}</span>
+                  <button type="button" onClick={() => setHistoryError("")}><X size={16} /></button>
+                </div>
+              )}
+
+              {/* History Table */}
+              <div className="history-table-wrap">
+                {historyLoading ? (
+                  <div className="history-empty-state">Loading product history...</div>
+                ) : filteredHistory.length === 0 ? (
+                  <div className="history-empty-state">
+                    <History size={28} style={{ color: "#ccc", marginBottom: "8px" }} />
+                    <div>
+                      {historyItems.length === 0
+                        ? "No product or stock additions logged yet."
+                        : "No history entries match your selected filters."}
+                    </div>
+                  </div>
+                ) : (
+                  <table className="products-table history-table">
+                    <thead>
+                      <tr>
+                        <th>Date &amp; Time</th>
+                        <th>Product</th>
+                        <th>Activity</th>
+                        <th className="text-right">Qty Added</th>
+                        <th className="text-right">Stock Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedHistory.map((item) => {
+                        const { dateStr, timeStr } = formatHistoryDate(item.createdAt);
+                        const qty = Number(item.qtyAdded) || 0;
+                        const isNew = item.action === "New Product";
+                        const isMaxStock = item.action === "Max Stock Updated";
+                        const isReduced = qty < 0;
+
+                        return (
+                          <tr key={item.id}>
+                            <td>
+                              <div className="history-date-cell">
+                                <span className="history-date-main">{dateStr}</span>
+                                <span className="history-time-sub">{timeStr}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <div className="history-product-cell">
+                                <span className="history-product-name">{item.productName}</span>
+                                {item.sku && <span className="sku-badge">{item.sku}</span>}
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`history-action-badge ${isNew ? "new-product" : isMaxStock ? "max-stock" : isReduced ? "reduced" : "restock"}`}>
+                                {item.action}
+                              </span>
+                            </td>
+                            <td className="text-right">
+                              <span className={`history-qty-pill ${qty > 0 ? "positive" : qty < 0 ? "negative" : "neutral"}`}>
+                                {qty > 0 ? `+${qty}` : qty}
+                              </span>
+                            </td>
+                            <td className="text-right">
+                              <span className="history-stock-flow">
+                                {item.previousStock} → <strong>{item.newStock}</strong>
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-actions history-modal-footer">
+              <span className="history-footer-count">
+                Showing {historyStartCount}–{historyEndCount} of {filteredHistory.length} record{filteredHistory.length === 1 ? "" : "s"}
+              </span>
+              <div className="history-footer-actions">
+                <div className="table-pagination-top">
+                  <span className="pagination-text">
+                    Page {safeHistoryPage} of {historyTotalPages}
+                  </span>
+                  <div className="pagination-btn-group">
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                      disabled={safeHistoryPage <= 1}
+                      title="Previous page"
+                      aria-label="Previous history page"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      onClick={() => setHistoryPage((p) => Math.min(historyTotalPages, p + 1))}
+                      disabled={safeHistoryPage >= historyTotalPages}
+                      title="Next page"
+                      aria-label="Next history page"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary history-close-btn"
+                  onClick={() => setShowHistoryModal(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

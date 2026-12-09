@@ -57,6 +57,11 @@ exports.createProduct = async (req, res) => {
       Number(warrantyMonths)
     );
 
+    db.prepare(`
+      INSERT INTO product_history (productId, productName, sku, action, qtyAdded, previousStock, newStock)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(info.lastInsertRowid, name, sku, "New Product", Number(stock), 0, Number(stock));
+
     const product = db.prepare("SELECT * FROM products WHERE id = ?").get(info.lastInsertRowid);
     res.status(201).json(formatProduct(product));
 
@@ -155,6 +160,39 @@ exports.updateProduct = async (req, res) => {
       WHERE id = ?
     `).run(name, sku, price, stock, maxStock, vat, vatApplicable, category, serialNumber, warrantyMonths, req.params.id);
 
+    const prevStock = Math.max(0, Number(existing.stock) || 0);
+    const prevMaxStock = Math.max(0, Number(existing.maxStock) || 0);
+    const stockDiff = stock - prevStock;
+    const maxStockDiff = maxStock - prevMaxStock;
+
+    if (stockDiff !== 0) {
+      db.prepare(`
+        INSERT INTO product_history (productId, productName, sku, action, qtyAdded, previousStock, newStock)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        Number(req.params.id),
+        name,
+        sku,
+        stockDiff > 0 ? "Stock Added" : "Stock Reduced",
+        stockDiff,
+        prevStock,
+        stock
+      );
+    } else if (maxStockDiff !== 0) {
+      db.prepare(`
+        INSERT INTO product_history (productId, productName, sku, action, qtyAdded, previousStock, newStock)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        Number(req.params.id),
+        name,
+        sku,
+        "Max Stock Updated",
+        maxStockDiff,
+        prevMaxStock,
+        maxStock
+      );
+    }
+
     const updated = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
     res.json(formatProduct(updated));
 
@@ -173,6 +211,20 @@ exports.deleteProduct = async (req, res) => {
     }
 
     res.json({ message: "Product deleted successfully" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// GET PRODUCT & STOCK ADDITION HISTORY
+exports.getProductHistory = async (req, res) => {
+  try {
+    const history = db.prepare(`
+      SELECT * FROM product_history
+      ORDER BY createdAt DESC, id DESC
+      LIMIT 500
+    `).all();
+    res.json(history);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

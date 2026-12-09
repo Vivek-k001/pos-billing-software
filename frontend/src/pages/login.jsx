@@ -1,10 +1,31 @@
 import React, { useState, useRef, useEffect } from "react";
 import "./login.css";
 
+const REMEMBER_KEY = "pos-remember-credentials";
+
+const readRememberedCredentials = () => {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.rememberMe) {
+      return {
+        username: String(parsed.username || ""),
+        password: String(parsed.password || ""),
+        rememberMe: true
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 const Login = ({ onLogin }) => {
-  const [userRole, setUserRole]           = useState("admin");
-  const [username, setUsername]           = useState("");
-  const [password, setPassword]           = useState("");
+  const initialRemembered = readRememberedCredentials();
+  const [username, setUsername]           = useState(() => initialRemembered?.username || "");
+  const [password, setPassword]           = useState(() => initialRemembered?.password || "");
+  const [rememberMe, setRememberMe]       = useState(() => Boolean(initialRemembered?.rememberMe));
   const [showPassword, setShowPassword]   = useState(false);
   const [isLoading, setIsLoading]         = useState(false);
   const [errorMsg, setErrorMsg]           = useState("");
@@ -45,21 +66,34 @@ const Login = ({ onLogin }) => {
     setIsLoading(true);
     setErrorMsg("");
     
-    // Map simple username 'admin'/'staff' to the expected emails, or just use as email
+    // Map simple username 'admin' to the admin email, or use entered email
     let email = username.trim().toLowerCase();
-    if (userRole === "admin" && email === "admin") email = "admin@pos.com";
-    // Staff Module (Temporarily Disabled)
-    // TODO: Re-enable if Staff functionality is needed in the future.
-    // if (userRole === "staff" && email === "staff") email = "staff@pos.com";
+    if (email === "admin") email = "admin@pos.com";
 
     try {
       if (onLogin) {
         await onLogin({ email, password });
       }
+      if (rememberMe) {
+        localStorage.setItem(
+          REMEMBER_KEY,
+          JSON.stringify({ rememberMe: true, username: username.trim(), password })
+        );
+      } else {
+        localStorage.removeItem(REMEMBER_KEY);
+      }
     } catch (err) {
       setErrorMsg(err.message || "Invalid username or password");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleRememberChange = (e) => {
+    const checked = e.target.checked;
+    setRememberMe(checked);
+    if (!checked) {
+      localStorage.removeItem(REMEMBER_KEY);
     }
   };
 
@@ -113,38 +147,6 @@ const Login = ({ onLogin }) => {
             <p className="card-sub">Sign in to your POS account</p>
           </div>
 
-          {/* Role Selector Tabs */}
-          {/* Staff Module (Temporarily Disabled) */}
-          {/* TODO: Re-enable if Staff functionality is needed in the future. */}
-          {/*
-          <div className="role-tabs">
-            <button
-              type="button"
-              className={`role-tab ${userRole === "admin" ? "active" : ""}`}
-              onClick={() => {
-                setUserRole("admin");
-                setUsername("");
-                setPassword("");
-                setErrorMsg("");
-              }}
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              className={`role-tab ${userRole === "staff" ? "active" : ""}`}
-              onClick={() => {
-                setUserRole("staff");
-                setUsername("");
-                setPassword("");
-                setErrorMsg("");
-              }}
-            >
-              Staff
-            </button>
-          </div>
-          */}
-
           {errorMsg && (
             <div className="error-msg">
               <svg viewBox="0 0 24 24" fill="none" width="15" height="15">
@@ -160,9 +162,7 @@ const Login = ({ onLogin }) => {
             <div className="form-group">
               <label htmlFor="username">Username or Email</label>
               <div className="input-wrapper">
-                <input id="username" type="text" 
-                  // Staff Module (Temporarily Disabled)
-                  // placeholder={userRole === "admin" ? "Enter username" : "Enter 'staff'"}
+                <input id="username" type="text"
                   placeholder="Enter username"
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   onKeyDown={handleUsernameKeyDown}
@@ -198,6 +198,17 @@ const Login = ({ onLogin }) => {
               </div>
             </div>
 
+
+            <div className="form-options">
+              <label className="remember-me">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={handleRememberChange}
+                />
+                <span>Remember password</span>
+              </label>
+            </div>
 
             <button type="submit"
               className={`login-btn ${isLoading ? "loading" : ""}`}
