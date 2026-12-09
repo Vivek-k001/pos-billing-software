@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
+// Fallback runtime secret for packaged desktop builds when no .env file is bundled
+const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
 
 const base64url = (input) =>
   Buffer.from(input)
@@ -15,11 +17,7 @@ const fromBase64url = (input) => {
 };
 
 const getSecret = () => {
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is required");
-  }
-
-  return process.env.JWT_SECRET;
+  return process.env.JWT_SECRET || RUNTIME_FALLBACK_SECRET;
 };
 
 exports.hashPassword = (password) => {
