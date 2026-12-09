@@ -10,7 +10,8 @@
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix backend start",
     "electron:dev": "npx --yes @electron/rebuild -v 42.4.1 -m backend && electron .",
-    "electron:build": "npm run build && npx --yes @electron/rebuild -v 42.4.1 -m backend && electron-builder"
+    "electron:build": "npm run build && npx --yes @electron/rebuild -v 42.4.1 -m backend && electron-builder",
+    "electron:build:mac": "npm run build && npx --yes @electron/rebuild -v 42.4.1 -m backend && electron-builder --mac"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
@@ -37,6 +38,7 @@
       "backend/**/*",
       "frontend/dist/**/*",
       "frontend/public/logo1.ico",
+      "frontend/public/logo.png",
       "frontend/public/installer-sidebar.bmp",
       "frontend/public/installer-header.bmp",
       "package.json"
@@ -44,6 +46,18 @@
     "win": {
       "target": "nsis",
       "icon": "frontend/public/logo1.ico"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.business",
+      "icon": "frontend/public/logo.png",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Image Office POS"
     },
     "nsis": {
       "oneClick": false,

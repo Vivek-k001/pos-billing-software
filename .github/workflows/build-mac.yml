@@ -1,0 +1,129 @@
+name: Build macOS DMG & Smoke Test
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install root, backend, and frontend dependencies
+        run: |
+          npm install
+          npm run install:all
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run macOS backend, API, Excel & PDF smoke test
+        env:
+          PORT: "5055"
+          SQLITE_DB_PATH: "${{ runner.temp }}/pos-smoke/pos.db"
+          EXCEL_BACKUP_DIR: "${{ runner.temp }}/pos-smoke-backups"
+        run: |
+          node -e '
+            const { spawn } = require("child_process");
+            const fs = require("fs");
+            const path = require("path");
+
+            const proc = spawn("node", ["backend/server.js"], { env: process.env, stdio: "inherit" });
+
+            async function waitHealth() {
+              for (let i = 0; i < 40; i++) {
+                try {
+                  const res = await fetch("http://127.0.0.1:5055/api/health");
+                  if (res.ok) return;
+                } catch (_) {}
+                await new Promise((r) => setTimeout(r, 250));
+              }
+              throw new Error("Backend health check timed out");
+            }
+
+            (async () => {
+              try {
+                await waitHealth();
+
+                // 1. Verify legacy staff login is blocked
+                const staffRes = await fetch("http://127.0.0.1:5055/api/auth/login", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email: "staff@pos.com", password: "staff123" })
+                });
+                if (staffRes.ok) throw new Error("Legacy staff account should not log in");
+
+                // 2. Login as admin
+                const loginRes = await fetch("http://127.0.0.1:5055/api/auth/login", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email: "admin@pos.com", password: "admin123" })
+                });
+                if (!loginRes.ok) throw new Error("Admin login failed: " + loginRes.status);
+                const { token } = await loginRes.json();
+
+                // 3. Create product
+                const prodRes = await fetch("http://127.0.0.1:5055/api/products", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                  body: JSON.stringify({ name: "Mac Smoke Printer", sku: "MAC-01", category: "Printer", price: 100, stock: 5, maxStock: 10, vat: 5 })
+                });
+                if (!prodRes.ok) throw new Error("Create product failed: " + prodRes.status);
+                const product = await prodRes.json();
+
+                // 4. Create invoice (triggers Excel + PDF backup)
+                const invRes = await fetch("http://127.0.0.1:5055/api/invoices", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                  body: JSON.stringify({
+                    customer: { name: "Mac Test Customer", contact: "0500000000" },
+                    paymentMethod: "Cash",
+                    items: [{ productId: product.id, qty: 1 }]
+                  })
+                });
+                if (!invRes.ok) throw new Error("Create invoice failed: " + invRes.status);
+
+                // 5. Wait briefly for async PDF queue & verify files
+                await new Promise((r) => setTimeout(r, 1500));
+                const year = new Date().getFullYear();
+                const backupDir = path.join(process.env.EXCEL_BACKUP_DIR, "customer-details");
+                const xlsxPath = path.join(backupDir, `customers-${year}.xlsx`);
+                const pdfPath = path.join(backupDir, `customers-${year}.pdf`);
+                if (!fs.existsSync(xlsxPath)) throw new Error("Missing Excel backup: " + xlsxPath);
+                if (!fs.existsSync(pdfPath)) throw new Error("Missing PDF backup: " + pdfPath);
+
+                console.log("macOS smoke test passed! Excel + PDF generated cleanly.");
+              } finally {
+                proc.kill();
+              }
+            })().catch((err) => {
+              console.error(err);
+              proc.kill();
+              process.exit(1);
+            });
+          '
+
+      - name: Rebuild native modules for Electron (macOS) & package DMG
+        run: |
+          npx --yes @electron/rebuild -v 42.4.1 -m backend
+          npx electron-builder --mac --publish never
+
+      - name: Upload macOS Installer (.dmg & .zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image-Office-POS-macOS
+          path: |
+            dist-electron/*.dmg
+            dist-electron/*.zip
+          retention-days: 30
+
